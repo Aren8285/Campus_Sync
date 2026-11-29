@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.campussync.app.core.navigation.Routes
 import com.campussync.app.core.ui.components.UiState
+import com.campussync.app.data.local.AppSettingsStore
 import com.campussync.app.data.model.AppException
 import com.campussync.app.data.model.Chat
 import com.campussync.app.data.model.Message
@@ -37,10 +38,19 @@ data class ChatThreadContent(
 class ChatThreadViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val authRepository: AuthRepository,
-    private val chatRepository: ChatRepository
+    private val chatRepository: ChatRepository,
+    private val appSettings: AppSettingsStore
 ) : ViewModel() {
 
     private val chatId: String = savedStateHandle.get<String>(Routes.ChatThreadArg).orEmpty()
+
+    /**
+     * A short line the Market adds when a chat is opened from a listing. It is
+     * typed into the composer so the student can edit or delete it before sending;
+     * nothing is sent automatically.
+     */
+    private val about: String =
+        savedStateHandle.get<String>(Routes.ChatThreadAboutArg).orEmpty()
 
     private val _uiState = MutableStateFlow<UiState<ChatThreadContent>>(UiState.Loading)
     val uiState: StateFlow<UiState<ChatThreadContent>> = _uiState.asStateFlow()
@@ -66,8 +76,21 @@ class ChatThreadViewModel @Inject constructor(
     private var readRequestInFlight = false
     private var lastTypingWrite = 0L
     private var typingSent = false
+    private var showTyping = true
 
     init {
+        if (about.isNotBlank()) _input.value = about
+        // The privacy switch controls only my own indicator. When it is turned off
+        // mid-conversation, clear the marker I already sent so others stop seeing it.
+        viewModelScope.launch {
+            appSettings.settings.collect { settings ->
+                if (!settings.showTyping && typingSent) {
+                    typingSent = false
+                    runCatching { chatRepository.setTyping(chatId, false) }
+                }
+                showTyping = settings.showTyping
+            }
+        }
         start()
     }
 
@@ -77,6 +100,7 @@ class ChatThreadViewModel @Inject constructor(
 
     fun onInputChange(value: String) {
         _input.value = value
+        if (!showTyping) return
 
         val now = System.currentTimeMillis()
         if (value.isBlank()) {
@@ -380,6 +404,8 @@ class ChatThreadViewModel @Inject constructor(
         val chat = content.chat ?: return
         val now = System.currentTimeMillis()
 
+        // Other students' indicators stay visible; each of them controls their own
+        // setting on their device.
         val typingNames = typingUpdates.entries
             .filter { (uid, at) ->
                 uid != content.currentUid && now - at <= ChatRepository.TYPING_WINDOW_MS

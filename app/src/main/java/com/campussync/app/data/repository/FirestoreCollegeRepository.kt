@@ -27,6 +27,21 @@ class FirestoreCollegeRepository @Inject constructor(
         }
     }
 
+    override suspend fun getCollege(collegeId: String): College? {
+        if (collegeId.isBlank()) return null
+
+        return try {
+            val snapshot = firestore.collection(COLLEGES)
+                .document(collegeId)
+                .get()
+                .awaitResult()
+            if (snapshot.exists()) snapshot.toCollege() else null
+        } catch (error: Exception) {
+            if (error is CancellationException) throw error
+            throw error.toFirestoreException("We couldn't load your college details.")
+        }
+    }
+
     private fun DocumentSnapshot.toCollege(): College? {
         val collegeName = getString("name") ?: return null
         return College(
@@ -35,6 +50,7 @@ class FirestoreCollegeRepository @Inject constructor(
             emailDomains = (get("emailDomains") as? List<*>)
                 ?.filterIsInstance<String>()
                 .orEmpty(),
+            securityPhone = getString("securityPhone").orEmpty(),
             createdAt = getTimestamp("createdAt")?.toDate()?.time
         )
     }

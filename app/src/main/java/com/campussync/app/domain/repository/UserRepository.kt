@@ -15,6 +15,13 @@ interface UserRepository {
 
     suspend fun updateProfile(current: UserProfile, update: ProfileUpdate)
 
+    /**
+     * Turns the owner's profile into an alumni profile once their graduation
+     * month has passed. Rules repeat the date check, so a modified client cannot
+     * make anyone an alumnus early. Does nothing for an existing alumnus.
+     */
+    suspend fun convertToAlumniIfDue(profile: UserProfile)
+
     /** True when the signed-in student follows [uid]. */
     suspend fun isFollowing(uid: String): Boolean
 

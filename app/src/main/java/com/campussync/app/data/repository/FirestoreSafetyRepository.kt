@@ -19,6 +19,7 @@ class FirestoreSafetyRepository @Inject constructor(
 
     private val blocks = firestore.collection(BLOCKS)
     private val reports = firestore.collection(REPORTS)
+    private val users = firestore.collection(USERS)
 
     override suspend fun getBlockedUids(): List<String> {
         val uid = requireUid()
@@ -92,9 +93,15 @@ class FirestoreSafetyRepository @Inject constructor(
         if (reportedUserId.isBlank()) throw AppException("This student could not be found.")
 
         try {
+            val collegeId = users.document(uid).get().awaitResult()
+                .getString("collegeId")
+                .orEmpty()
+            if (collegeId.isBlank()) throw AppException("Your profile isn't set up yet.")
+
             reports.add(
                 mapOf(
                     "reporterId" to uid,
+                    "collegeId" to collegeId,
                     "reportedUserId" to reportedUserId,
                     "targetType" to target.wireValue,
                     "targetId" to targetId,
@@ -120,6 +127,7 @@ class FirestoreSafetyRepository @Inject constructor(
     private companion object {
         const val BLOCKS = "blocks"
         const val REPORTS = "reports"
+        const val USERS = "users"
         const val STATUS_OPEN = "open"
         const val MAX_DETAILS_LENGTH = 500
         const val BLOCK_LIMIT = 200

@@ -20,6 +20,8 @@ import com.campussync.app.feature.profile.OnboardingScreen
 fun CampusSyncApp(
     initialChatId: String? = null,
     onInitialChatHandled: () -> Unit = {},
+    initialEventId: String? = null,
+    onInitialEventHandled: () -> Unit = {},
     sessionViewModel: SessionViewModel = hiltViewModel()
 ) {
     val sessionState by sessionViewModel.state.collectAsStateWithLifecycle()
@@ -39,7 +41,9 @@ fun CampusSyncApp(
 
             is SessionState.Ready -> MainShell(
                 initialChatId = initialChatId,
-                onInitialChatHandled = onInitialChatHandled
+                onInitialChatHandled = onInitialChatHandled,
+                initialEventId = initialEventId,
+                onInitialEventHandled = onInitialEventHandled
             )
 
             is SessionState.Error -> ErrorView(

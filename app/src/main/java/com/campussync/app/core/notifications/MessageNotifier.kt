@@ -49,6 +49,8 @@ object MessageNotifier {
 
     fun show(context: Context, chatId: String, title: String, body: String) {
         if (!canNotify(context)) return
+        // Local switches and quiet hours apply to messages; SOS does not use them.
+        if (!NotificationGate.messagesEnabled() || NotificationGate.inQuietHours()) return
         createChannel(context)
 
         val intent = Intent(context, MainActivity::class.java).apply {

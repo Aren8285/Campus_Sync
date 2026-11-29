@@ -29,6 +29,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.campussync.app.core.navigation.Routes
 import com.campussync.app.core.ui.components.ErrorView
+import com.campussync.app.data.local.AppSettingsStore
 import com.campussync.app.core.ui.components.LoadingView
 import com.campussync.app.core.ui.components.ScreenHeader
 import com.campussync.app.core.ui.components.UiState
@@ -56,7 +57,8 @@ class CreateThreadViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val authRepository: AuthRepository,
     private val userRepository: UserRepository,
-    private val boardRepository: BoardRepository
+    private val boardRepository: BoardRepository,
+    private val appSettings: AppSettingsStore
 ) : ViewModel() {
 
     private val boardId: String =
@@ -74,7 +76,8 @@ class CreateThreadViewModel @Inject constructor(
     private val _isSubmitting = MutableStateFlow(false)
     val isSubmitting: StateFlow<Boolean> = _isSubmitting.asStateFlow()
 
-    private val _anonymous = MutableStateFlow(false)
+    // The Privacy screen can make anonymous posting the default for new posts.
+    private val _anonymous = MutableStateFlow(appSettings.cached.ghostDefault)
     val anonymous: StateFlow<Boolean> = _anonymous.asStateFlow()
 
     private val _message = MutableStateFlow<String?>(null)

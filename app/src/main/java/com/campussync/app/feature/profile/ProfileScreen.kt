@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -23,6 +24,7 @@ import com.campussync.app.core.ui.components.EmptyView
 import com.campussync.app.core.ui.components.ErrorView
 import com.campussync.app.core.ui.components.LoadingView
 import com.campussync.app.core.ui.components.ScreenHeader
+import com.campussync.app.R
 import com.campussync.app.core.ui.components.UiState
 
 @Composable
@@ -30,6 +32,12 @@ fun ProfileScreen(
     onEdit: () -> Unit,
     onViewPublicProfile: (String) -> Unit,
     onOpenChats: () -> Unit,
+    onOpenCollab: () -> Unit,
+    onOpenKarma: () -> Unit,
+    onOpenSafety: () -> Unit,
+    onOpenAlumni: () -> Unit,
+    onOpenSettings: () -> Unit,
+    activeSosCount: Int = 0,
     viewModel: ProfileViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -87,6 +95,51 @@ fun ProfileScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(text = "Messages")
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onOpenCollab,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(text = "Collab")
+                    }
+                    OutlinedButton(
+                        onClick = onOpenKarma,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(text = "My karma")
+                    }
+                }
+
+                OutlinedButton(
+                    onClick = onOpenSafety,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = if (activeSosCount > 0) {
+                            "Safety • $activeSosCount active SOS"
+                        } else {
+                            "Safety"
+                        }
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = onOpenAlumni,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(text = "Alumni")
+                }
+
+                OutlinedButton(
+                    onClick = onOpenSettings,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(text = stringResource(R.string.settings_title))
                 }
 
                 HorizontalDivider()

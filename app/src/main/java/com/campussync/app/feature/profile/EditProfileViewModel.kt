@@ -25,10 +25,13 @@ data class EditProfileUiState(
     val department: String = "",
     val year: String = "",
     val graduationYear: String = "",
+    val graduationMonth: Int = 5,
     val bio: String = "",
     val avatarUrl: String = "",
     val skillsText: String = "",
     val selectedInterests: Set<String> = emptySet(),
+    val emergencyContactName: String = "",
+    val emergencyContactPhone: String = "",
     val isSaving: Boolean = false,
     val error: String? = null,
     val saved: Boolean = false
@@ -72,10 +75,13 @@ class EditProfileViewModel @Inject constructor(
                             department = profile.department,
                             year = profile.year,
                             graduationYear = profile.graduationYear.toString(),
+                            graduationMonth = profile.graduationMonth.coerceIn(1, 12),
                             bio = profile.bio,
                             avatarUrl = profile.avatarUrl,
                             skillsText = profile.skills.joinToString(", "),
                             selectedInterests = profile.interests.toSet(),
+                            emergencyContactName = profile.emergencyContactName,
+                            emergencyContactPhone = profile.emergencyContactPhone,
                             error = null
                         )
                     }
@@ -115,6 +121,10 @@ class EditProfileViewModel @Inject constructor(
         }
     }
 
+    fun onGraduationMonthChange(value: Int) {
+        _uiState.update { it.copy(graduationMonth = value.coerceIn(1, 12), error = null) }
+    }
+
     fun onBioChange(value: String) {
         if (value.length > MAX_BIO_LENGTH) return
         _uiState.update { it.copy(bio = value, error = null) }
@@ -127,6 +137,16 @@ class EditProfileViewModel @Inject constructor(
 
     fun onSkillsChange(value: String) {
         _uiState.update { it.copy(skillsText = value, error = null) }
+    }
+
+    fun onEmergencyContactNameChange(value: String) {
+        if (value.length > MAX_EMERGENCY_CONTACT_NAME_LENGTH) return
+        _uiState.update { it.copy(emergencyContactName = value, error = null) }
+    }
+
+    fun onEmergencyContactPhoneChange(value: String) {
+        if (value.length > MAX_EMERGENCY_CONTACT_PHONE_LENGTH) return
+        _uiState.update { it.copy(emergencyContactPhone = value, error = null) }
     }
 
     fun toggleInterest(interest: String) {
@@ -199,10 +219,13 @@ class EditProfileViewModel @Inject constructor(
                         department = state.department.trim(),
                         year = state.year,
                         graduationYear = validGraduationYear,
+                        graduationMonth = state.graduationMonth.coerceIn(1, 12),
                         bio = state.bio.trim(),
                         avatarUrl = avatarUrl,
                         skills = ProfileTextParser.parseSkills(state.skillsText),
-                        interests = state.selectedInterests.sorted()
+                        interests = state.selectedInterests.sorted(),
+                        emergencyContactName = state.emergencyContactName.trim(),
+                        emergencyContactPhone = state.emergencyContactPhone.trim()
                     )
                 )
 

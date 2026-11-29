@@ -8,6 +8,7 @@ import com.campussync.app.domain.repository.UserRepository
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import java.time.YearMonth
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -84,10 +85,13 @@ class FirestoreUserRepository @Inject constructor(
                     "department" to profile.department.trim(),
                     "year" to profile.year,
                     "graduationYear" to profile.graduationYear,
+                    "graduationMonth" to profile.graduationMonth,
                     "bio" to profile.bio.trim(),
                     "avatarUrl" to "",
-                    "skills" to profile.skills,
-                    "interests" to profile.interests,
+                    // Skills are searched with array-contains, so they are stored
+                    // in one case only.
+                    "skills" to profile.skills.normalized(),
+                    "interests" to profile.interests.normalized(),
                     "role" to ROLE_STUDENT,
                     "badges" to emptyList<String>(),
                     "karma" to 0L,
@@ -125,10 +129,13 @@ class FirestoreUserRepository @Inject constructor(
                     "department" to update.department.trim(),
                     "year" to update.year,
                     "graduationYear" to update.graduationYear,
+                    "graduationMonth" to update.graduationMonth,
                     "bio" to update.bio.trim(),
                     "avatarUrl" to update.avatarUrl.trim(),
-                    "skills" to update.skills,
-                    "interests" to update.interests
+                    "skills" to update.skills.normalized(),
+                    "interests" to update.interests.normalized(),
+                    "emergencyContactName" to update.emergencyContactName.trim(),
+                    "emergencyContactPhone" to update.emergencyContactPhone.trim()
                 )
             )
 
@@ -146,6 +153,33 @@ class FirestoreUserRepository @Inject constructor(
             throw error.toFirestoreException(
                 "We couldn't save your changes. That username may have just been taken."
             )
+        }
+    }
+
+    override suspend fun convertToAlumniIfDue(profile: UserProfile) {
+        if (profile.role != ROLE_STUDENT) return
+
+        val graduation = try {
+            YearMonth.of(profile.graduationYear, profile.graduationMonth.coerceIn(1, 12))
+        } catch (_: Exception) {
+            return
+        }
+
+        // The month itself still counts as studying; the conversion happens after.
+        if (!graduation.isBefore(YearMonth.now())) return
+
+        try {
+            users.document(profile.uid)
+                .update(
+                    mapOf(
+                        "role" to ROLE_ALUMNI,
+                        "alumniSince" to FieldValue.serverTimestamp()
+                    )
+                )
+                .awaitCompletion()
+        } catch (error: Exception) {
+            if (error is CancellationException) throw error
+            throw error.toFirestoreException("We couldn't update your alumni status.")
         }
     }
 
@@ -198,10 +232,15 @@ class FirestoreUserRepository @Inject constructor(
     private fun followId(followerId: String, followeeId: String): String =
         "${followerId}_$followeeId"
 
+    /** Skills and interests are tags: trimmed, lowercase, without duplicates. */
+    private fun List<String>.normalized(): List<String> =
+        map { it.trim().lowercase() }.filter { it.isNotBlank() }.distinct()
+
     private companion object {
         const val USERS = "users"
         const val USERNAMES = "usernames"
         const val FOLLOWS = "follows"
         const val ROLE_STUDENT = "student"
+        const val ROLE_ALUMNI = "alumni"
     }
 }

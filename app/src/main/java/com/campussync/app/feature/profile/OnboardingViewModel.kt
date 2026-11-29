@@ -32,6 +32,7 @@ data class OnboardingUiState(
     val department: String = "",
     val year: String = "",
     val graduationYear: String = "",
+    val graduationMonth: Int = 5,
     val bio: String = "",
     val skillsText: String = "",
     val selectedInterests: Set<String> = emptySet(),
@@ -155,6 +156,10 @@ class OnboardingViewModel @Inject constructor(
         }
     }
 
+    fun onGraduationMonthChange(value: Int) {
+        _uiState.update { it.copy(graduationMonth = value.coerceIn(1, 12), error = null) }
+    }
+
     fun onBioChange(value: String) {
         if (value.length > MAX_BIO_LENGTH) return
         _uiState.update { it.copy(bio = value, error = null) }
@@ -238,6 +243,7 @@ class OnboardingViewModel @Inject constructor(
                         department = state.department.trim(),
                         year = state.year,
                         graduationYear = validGraduationYear,
+                        graduationMonth = state.graduationMonth.coerceIn(1, 12),
                         bio = state.bio.trim(),
                         avatarUrl = "",
                         skills = ProfileTextParser.parseSkills(state.skillsText),

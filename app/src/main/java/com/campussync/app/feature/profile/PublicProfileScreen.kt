@@ -29,6 +29,7 @@ import com.campussync.app.core.ui.components.ReportDialog
 import com.campussync.app.core.ui.components.ScreenHeader
 import com.campussync.app.core.ui.components.UiState
 import com.campussync.app.data.model.UserProfile
+import java.util.Locale
 
 @Composable
 fun PublicProfileScreen(
@@ -39,7 +40,15 @@ fun PublicProfileScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val safetyState by viewModel.safetyState.collectAsStateWithLifecycle()
     val openChatId by viewModel.openChatId.collectAsStateWithLifecycle()
+    val sellerStats by viewModel.sellerStats.collectAsStateWithLifecycle()
     var reportOpen by remember { mutableStateOf(false) }
+
+    val sellerRating = sellerStats
+        ?.takeIf { it.ratingCount > 0L }
+        ?.let {
+            val average = String.format(Locale.US, "%.1f", it.averageRating)
+            "$average ★ (${it.ratingCount})"
+        }
 
     LaunchedEffect(openChatId) {
         val chatId = openChatId
@@ -71,6 +80,7 @@ fun PublicProfileScreen(
 
             is UiState.Success -> ProfileContent(
                 profile = profileState.data,
+                sellerRating = sellerRating,
                 safetyState = safetyState,
                 onMessage = viewModel::messageStudent,
                 onToggleFollow = viewModel::toggleFollow,
@@ -95,6 +105,7 @@ fun PublicProfileScreen(
 @Composable
 private fun ProfileContent(
     profile: UserProfile,
+    sellerRating: String?,
     safetyState: ProfileSafetyState,
     onMessage: () -> Unit,
     onToggleFollow: () -> Unit,
@@ -109,6 +120,13 @@ private fun ProfileContent(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         ProfileDetails(profile = profile)
+
+        if (sellerRating != null) {
+            Text(
+                text = "Seller rating: $sellerRating",
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
 
         if (!safetyState.isOwnProfile) {
             Row(

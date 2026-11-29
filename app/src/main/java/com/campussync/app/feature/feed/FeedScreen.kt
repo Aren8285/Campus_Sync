@@ -13,7 +13,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.outlined.Forum
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -32,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -40,10 +44,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.campussync.app.core.ui.components.EmptyView
 import com.campussync.app.core.ui.components.ErrorView
 import com.campussync.app.core.ui.components.LoadingView
+import com.campussync.app.R
 import com.campussync.app.core.ui.components.ReportDialog
 import com.campussync.app.core.ui.components.ScreenHeader
 import com.campussync.app.core.ui.components.UiState
 import com.campussync.app.data.model.Post
+import com.campussync.app.feature.safety.UrgentCampusAlertBanner
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,6 +61,11 @@ fun FeedScreen(
     onOpenStories: (String) -> Unit,
     onOpenChats: () -> Unit,
     onOpenBoards: () -> Unit,
+    onOpenCollab: () -> Unit,
+    onOpenSafety: () -> Unit,
+    onOpenAlumni: () -> Unit,
+    onOpenSettings: () -> Unit,
+    activeSosCount: Int = 0,
     modifier: Modifier = Modifier,
     viewModel: FeedViewModel = hiltViewModel()
 ) {
@@ -109,6 +120,61 @@ fun FeedScreen(
                             contentDescription = "Messages"
                         )
                     }
+
+                    // Collab lives here so the feed header stays to three buttons.
+                    var menuOpen by remember { mutableStateOf(false) }
+                    Box {
+                        IconButton(onClick = { menuOpen = true }) {
+                            Icon(
+                                imageVector = Icons.Outlined.MoreVert,
+                                contentDescription = "More"
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = menuOpen,
+                            onDismissRequest = { menuOpen = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(text = "Collab") },
+                                onClick = {
+                                    menuOpen = false
+                                    onOpenCollab()
+                                }
+                            )
+
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = if (activeSosCount > 0) {
+                                            "Safety • $activeSosCount active SOS"
+                                        } else {
+                                            "Safety"
+                                        }
+                                    )
+                                },
+                                onClick = {
+                                    menuOpen = false
+                                    onOpenSafety()
+                                }
+                            )
+
+                            DropdownMenuItem(
+                                text = { Text(text = "Alumni") },
+                                onClick = {
+                                    menuOpen = false
+                                    onOpenAlumni()
+                                }
+                            )
+
+                            DropdownMenuItem(
+                                text = { Text(text = stringResource(R.string.settings_title)) },
+                                onClick = {
+                                    menuOpen = false
+                                    onOpenSettings()
+                                }
+                            )
+                        }
+                    }
                 }
             )
 
@@ -141,6 +207,10 @@ fun FeedScreen(
                             modifier = Modifier.fillMaxSize(),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
+                            item(key = "urgent-campus-alert") {
+                                UrgentCampusAlertBanner(onOpenSafety = onOpenSafety)
+                            }
+
                             item(key = "stories") {
                                 StoryBar(
                                     groups = content.storyGroups,

@@ -13,6 +13,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.campussync.app.core.karma.KarmaFlair
+import com.campussync.app.core.karma.karmaLevelFor
+import com.campussync.app.core.ui.components.BadgeChips
 import com.campussync.app.core.ui.components.ProfileAvatar
 import com.campussync.app.core.ui.components.TagChip
 import com.campussync.app.data.model.UserProfile
@@ -52,6 +55,18 @@ fun ProfileDetails(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
+
+                // A flair is a cosmetic tag the student unlocked with karma.
+                KarmaFlair.fromWire(profile.flair)?.let { flair ->
+                    TagChip(text = flair.label)
+                }
+
+                // Badges are granted in the console and only ever displayed here.
+                BadgeChips(badges = profile.badges)
+
+                if (profile.role == "alumni") {
+                    TagChip(text = "Alumni")
+                }
             }
         }
 
@@ -118,8 +133,9 @@ fun ProfileDetails(
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             ProfileStat(label = "Karma", value = profile.karma.toString())
+            ProfileStat(label = "Level", value = karmaLevelFor(profile.karma).title)
             ProfileStat(label = "Badges", value = profile.badges.size.toString())
             ProfileStat(
                 label = "Role",

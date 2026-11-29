@@ -12,6 +12,7 @@ internal fun DocumentSnapshot.toUserProfile(): UserProfile = UserProfile(
     department = getString("department").orEmpty(),
     year = getString("year").orEmpty(),
     graduationYear = getLong("graduationYear")?.toInt() ?: 0,
+    graduationMonth = (getLong("graduationMonth")?.toInt() ?: 5).coerceIn(1, 12),
     bio = getString("bio").orEmpty(),
     avatarUrl = getString("avatarUrl").orEmpty(),
     skills = (get("skills") as? List<*>)?.filterIsInstance<String>().orEmpty(),
@@ -19,5 +20,9 @@ internal fun DocumentSnapshot.toUserProfile(): UserProfile = UserProfile(
     role = getString("role") ?: "student",
     badges = (get("badges") as? List<*>)?.filterIsInstance<String>().orEmpty(),
     karma = getLong("karma") ?: 0L,
+    flair = getString("flair").orEmpty(),
+    emergencyContactName = getString("emergencyContactName").orEmpty(),
+    emergencyContactPhone = getString("emergencyContactPhone").orEmpty(),
+    alumniSince = getTimestamp("alumniSince")?.toDate()?.time,
     createdAt = getTimestamp("createdAt")?.toDate()?.time
 )

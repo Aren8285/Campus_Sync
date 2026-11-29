@@ -7,7 +7,14 @@ enum class ReportTarget(val wireValue: String) {
     Story("story"),
     User("user"),
     Thread("thread"),
-    BoardComment("board_comment")
+    BoardComment("board_comment"),
+    Event("event"),
+    Resource("resource"),
+    Doubt("doubt"),
+    DoubtAnswer("doubt_answer"),
+    Listing("listing"),
+    CareerPost("career_post"),
+    JobPost("job_post")
 }
 
 /** The reasons offered in the report dialog. */

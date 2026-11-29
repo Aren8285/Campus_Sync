@@ -101,12 +101,19 @@ fun EditProfileScreen(
                     onYearChange = viewModel::onYearChange,
                     graduationYear = state.graduationYear,
                     onGraduationYearChange = viewModel::onGraduationYearChange,
+                    graduationMonth = state.graduationMonth,
+                    onGraduationMonthChange = viewModel::onGraduationMonthChange,
                     bio = state.bio,
                     onBioChange = viewModel::onBioChange,
                     skillsText = state.skillsText,
                     onSkillsChange = viewModel::onSkillsChange,
                     selectedInterests = state.selectedInterests,
-                    onToggleInterest = viewModel::toggleInterest
+                    onToggleInterest = viewModel::toggleInterest,
+                    emergencyContactName = state.emergencyContactName,
+                    onEmergencyContactNameChange = viewModel::onEmergencyContactNameChange,
+                    emergencyContactPhone = state.emergencyContactPhone,
+                    onEmergencyContactPhoneChange = viewModel::onEmergencyContactPhoneChange,
+                    showEmergencyContact = true
                 )
 
                 state.error?.let { error ->

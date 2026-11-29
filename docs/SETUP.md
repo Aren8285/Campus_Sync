@@ -21,6 +21,245 @@ these owner actions:
   moderator, nobody can read ghost identities, restore hidden items, or use
   **Reveal author**.
 
+## Pending Firebase steps (Events Part 1)
+
+Notices, events, and event registrations are built into the app. The Firebase
+project still needs these owner actions:
+
+- [ ] **Republish `firestore.rules`** (step 6). The new rules add `notices` and
+  `events` blocks, the `registrations` subcollection block, and an `event` report
+  type.
+- [ ] **Create the new composite indexes** (step 7): the `notices` index, the four
+  `events` indexes, and the `registrations` collection-group index.
+- [ ] **Do not create `notices`, `events`, or `registrations` by hand.** The app
+  creates them the first time a notice is posted, an event is hosted, or a
+  student registers.
+- [ ] **Give notice writers a role or badge.** A student can post and pin notices
+  only with `role` set to `admin` or `faculty`, or with `student_council` in
+  `badges`. Both are console-only fields: open **Authentication → Users**, copy
+  the UID, then edit `/users/{uid}` in Firestore. Leave students at
+  `role: "student"` if they should not post.
+
+## Pending Firebase steps (Events Part 2)
+
+QR tickets, the host scanner, and local reminders are built into the app. The
+Firebase project still needs one owner action:
+
+- [ ] **Republish `firestore.rules`** (step 6). The registration block now requires
+  a 12-character `checkInCode` on create and only lets the event host update
+  `checkedIn`, `checkedInAt`, and `checkedInBy`.
+- [ ] **No new collections or indexes.** Tickets and check-in use the existing
+  `/events/{eventId}/registrations` documents. The host reads that list with a
+  single-field order, which Firestore indexes automatically.
+- [ ] **Re-register existing test registrations.** A registration created before
+  this update has no `checkInCode`, so its ticket screen asks the student to
+  unregister and register again. Nothing needs to be migrated in the console.
+
+Nothing needs console setup for the camera or for reminders: the camera permission
+is requested at runtime by the app, and the "Event reminders" notification channel
+is created on the first app start.
+
+## Pending Firebase steps (Learn Part 1)
+
+Notes, PYQs, and study resources are built into the app. The Firebase project
+still needs these owner actions:
+
+- [ ] **Republish `firestore.rules`** (step 6). The new rules add the `resources`
+  block, its `ratings` subcollection, a `bookmarks` subcollection under
+  `/users/{uid}`, and a `resource` report type.
+- [ ] **Create the new composite indexes** (step 7): the twelve `resources`
+  indexes listed there.
+- [ ] **Do not create `resources` by hand.** The app creates each resource, its
+  ratings, and each student's bookmarks the first time they are used. There is no
+  console data and no file storage: every item is a public link.
+- [ ] **Decide who may upload.** Any verified student can upload. If you want it
+  limited, that needs a role check in the rules, which is not part of Part 1.
+
+Only one filter works at a time on top of the segment and college: semester,
+subject, exam year, or exam type. That is a deliberate limit that keeps the index
+count low (see `docs/DATA_MODEL.md`).
+
+## Pending Firebase steps (Learn Part 2)
+
+Doubt solving and peer tutoring are built into the app. The Firebase project still
+needs these owner actions:
+
+- [ ] **Republish `firestore.rules`** (step 6). The new rules add `doubts` with its
+  `answers` subcollection, `tutors`, `tutorRequests`, `tutorReviews`, and the
+  `doubt` and `doubt_answer` report types.
+- [ ] **Create the new composite indexes** (step 7): the eighteen `doubts`,
+  `answers`, `tutors`, and `tutorRequests` indexes listed there.
+- [ ] **Do not create `doubts`, `tutors`, `tutorRequests`, or `tutorReviews` by
+  hand.** The app writes them the first time they are used. There is no console
+  data for either feature.
+- [ ] **Know the app-side limit.** A student can have at most three pending tutor
+  requests; that check lives in the app, because rules cannot count other
+  documents. A tutor review is only possible after a request is completed.
+
+Doubt filters combine the Open/Solved/All chips with at most one of semester or
+subject, sorted New or Top. The tutors list has a single subject filter. Both
+limits keep the index list short (see `docs/DATA_MODEL.md`).
+
+## Pending Firebase steps (Marketplace)
+
+The market is built into the app. The Firebase project still needs these owner
+actions:
+
+- [ ] **Republish `firestore.rules`** (step 6). The new rules add `listings`,
+  `sellerStats`, `sellerReviews`, the `users/{uid}/wishlist` subcollection, and the
+  `listing` report type.
+- [ ] **Create the new composite indexes** (step 7): the ten `listings` indexes
+  listed there.
+- [ ] **Do not create `listings`, `sellerStats`, `sellerReviews`, or `wishlist` by
+  hand.** The app writes them on first use; there is no console data for this
+  feature.
+- [ ] **Review reports by hand.** `listing` reports land in `/reports` and the app
+  has no moderation screen. Nobody and no job checks for scams, stolen photos, or
+  advance-payment requests.
+- [ ] **Know the app-side parts.** Expired listings and blocked sellers are filtered
+  in the app; the 3-pending-requests and wishlist/counter pairings cannot be fully
+  enforced by rules (see `docs/DATA_MODEL.md`).
+
+The browse list combines the status group with at most one of category, deal type,
+or condition, sorted New or Price low to high. Search replaces the filters. That
+limit keeps the index list short.
+
+## Pending Firebase steps (Collab + Karma)
+
+Study/project partner posts, skill discovery, and karma are built into the app.
+The Firebase project still needs these owner actions:
+
+- [ ] **Republish `firestore.rules`** (step 6). The new rules add `partnerPosts`
+  with its `requests` subcollection, `karmaLedger`, `karmaDaily`, and the
+  `users` branches that let karma grow by a fixed step and `flair` change.
+- [ ] **Create the new composite indexes** (step 7): the three `partnerPosts`
+  indexes, the `requests` collection-group index, the two `users` indexes, and the
+  `karmaLedger` index (seven in total).
+- [ ] **Do not create `partnerPosts`, `requests`, `karmaLedger`, or `karmaDaily` by
+  hand.** The app writes them the first time a post, request, or award happens.
+- [ ] **Re-save existing profiles once.** Skills are now stored lowercase so
+  **Discover students** can match `skills` with `array-contains`. Profiles saved
+  before this change keep their old casing (for example `Kotlin`) and are not
+  found until the student opens **Edit profile** and saves.
+- [ ] **Know what rules can and cannot enforce.** The ledger rule requires the
+  receiver's karma to grow by the exact delta in the same commit; the users rule
+  only bounds growth to +1/+2/+5/+10. Rules cannot name today's
+  `/karmaDaily/{uid}_{yyyyMMdd}` document, so the +30/day cap is enforced by the
+  app and bounded by the rules. Karma stays cosmetic; see the limitations in
+  `docs/DATA_MODEL.md`.
+
+Partner lists filter by one subject, sorted newest first, 10 per page. **Discover
+students** searches one skill and orders by name, 10 per page. Karma is only
+written through the ledger, and the leaderboard is a plain `karma desc` query in
+the student's college.
+
+## Pending Firebase steps (Safety and Trust)
+
+Campus SOS, campus alerts, badges, and the moderator console are built into the
+app. The Firebase project still needs these owner actions:
+
+- [ ] **Republish `firestore.rules`** (step 6). The new rules add `sosAlerts`,
+  `campusAlerts`, the `users` emergency-contact fields, and read/update access on
+  `reports` for security and admins.
+- [ ] **Create the new composite indexes** (step 7): the `sosAlerts` index, the two
+  `campusAlerts` indexes, and the `reports` index (four in total, sixty-five
+  overall).
+- [ ] **Do not create `sosAlerts`, `campusAlerts`, or `reports` by hand.** The app
+  writes SOS and campus alerts on first use, and reports are created by students.
+- [ ] **Grant badges and the admin role in the console.** Open **Firestore Database
+  → Data → `users`**, select the student's document, edit the `badges` array, and
+  add **Add array element** with one of the exact strings:
+  `verified_faculty`, `student_council`, `security`, or `class_rep`. For an admin,
+  change the `role` field from `student` to `admin` (the app never writes either
+  field). Ask the student to reopen the app so the profile reloads. Security and
+  admins then get the Moderation button, SOS alert access, and the campus alert
+  composer for their own college only.
+- [ ] **Add the campus security number (optional).** In **Firestore Database →
+  Data → `colleges`**, open each college document and add a string field
+  `securityPhone` (up to 20 characters, for example `+91 98765 43210`). The Safety
+  hub shows a **Call** button for it when present.
+- [ ] **Clear old test reports.** Reports written before this iteration have no
+  `collegeId`, so the Moderation screen cannot list them. Delete them in the
+  console, or review them there once and move on.
+- [ ] **Test SOS with the college security team before launch.** Use two accounts in
+  the same college: one student sends and cancels an alert, one security account
+  acknowledges and resolves it. Check the notification, the SOS history tab, and
+  the campus alert banner. Remember that security sees an alert only while the app
+  is open, and that Campus SOS must never be presented as a replacement for calling
+  112.
+- [ ] **Know what rules can and cannot enforce.** Alerts can be sent by any verified
+  account in the college, coordinates are client-supplied, and there is no daily
+  SOS limit. Badges and `role` are console-only, so console access is the
+  moderation trust root. See the limitations in `docs/DATA_MODEL.md`.
+
+## Pending Firebase steps (Alumni)
+
+Automatic alumni status, the alumni directory, mentorship, career posts, and the
+jobs board are built into the app. The Firebase project still needs these owner
+actions:
+
+- [ ] **Republish `firestore.rules`** (step 6). The new rules add
+  `alumniProfiles`, `mentorRequests`, `careerPosts` (with its `comments`),
+  `jobPosts`, the `graduationMonth` field, the one-way `student` → `alumni`
+  branch on `users`, `career_post` / `job_post` report targets, and a
+  `role == "student"` check on SOS, anonymous board posts, and tutor requests.
+- [ ] **Create the new composite indexes** (step 7): three on `alumniProfiles`,
+  two on `mentorRequests`, one on `careerPosts`, and two on `jobPosts` (eight in
+  total, seventy-three overall).
+- [ ] **Do not create the new collections by hand.** `alumniProfiles`,
+  `mentorRequests`, `careerPosts`, and `jobPosts` appear on first use.
+- [ ] **Check graduation data before it matters.** `graduationYear` and
+  `graduationMonth` come from the student at sign-up and in **Edit profile**; the
+  month defaults to May. The app converts a student to alumni the next time they
+  open it after that month, using the server date. If an account should not be
+  alumni yet, correct its `graduationYear` / `graduationMonth` in
+  **Firestore Database → Data → `users`** before that happens.
+- [ ] **Set roles in the console when needed.** The app can only change a user's
+  own role from `student` to `alumni`. To make someone faculty or an admin, open
+  their `users` document in the console and edit `role`. Alumni profiles unlock
+  only when `role` is exactly `alumni`.
+- [ ] **Test with two accounts in the same college.** One student asks an alumnus
+  for mentorship and the alumnus accepts, completes it, and adds a session note.
+  Also create a career post and a job, upvote and comment on the post, apply to the
+  job, close it as the author, and report one post to check the Moderation queue.
+- [ ] **Know what rules can and cannot enforce.** Rules prove the role, the
+  college, ownership, https links, and status transitions. They cannot run on a
+  schedule, count a student's pending mentorship requests, or verify a mentor or a
+  job. See the Alumni limitations in `docs/DATA_MODEL.md`.
+
+## Pending Firebase steps (Settings)
+
+The Settings hub, privacy choices, notification switches, delete-account flow and
+data export are built into the app. The Firebase project still needs these owner
+actions:
+
+- [ ] **Republish `firestore.rules`** (step 6). The new rules add the owner-only
+  `/users/{uid}/settings/preferences` document, let the owner delete their own
+  `/users/{uid}` document, let the owner delete their `alumniProfiles` entry, and
+  make direct-chat creation check the recipient's `messagePrivacy` value.
+- [ ] **Do not create the settings document by hand.** The app creates
+  `/users/{uid}/settings/preferences` the first time a student saves a privacy
+  choice or changes a notification switch. Students who never opened Settings have
+  no document, and rules treat that as "everyone can message me".
+- [ ] **No new composite indexes.** The Blocked users screen reads one
+  `blockerId` field and looks up those profiles by document ID, and the saved
+  items and export screens reuse existing queries. `firestore.indexes.json` is
+  unchanged.
+- [ ] **No console step for the system parts.** The share sheet uses a FileProvider
+  inside the app's cache, and the notification button opens Android's own app
+  notification page. Neither needs a Firebase setting.
+- [ ] **Test account deletion with a throwaway account.** Delete it from
+  **Settings → Account → Delete account**. Check that the Firebase Authentication
+  user is gone, `/users/{uid}` is gone, the username is free, and the device-token,
+  bookmark, wishlist and settings documents are gone. Posts, comments, messages,
+  and listings are not bulk-deleted unless the student turns on the optional
+  content switch, so some may remain under their name. That is expected.
+- [ ] **Know the enforcement boundary.** Rules prove ownership, enforce
+  "followers only" for direct chats, and refuse client changes to `role`, `badges`,
+  `collegeId`, and `karma`. They cannot enforce a notification switch or quiet
+  hours on a push that a server sends, and they cannot delete messages or comments
+  in bulk. See the limits in `docs/SECURITY.md`.
+
 ## 1. Turn on email/password sign-in
 
 1. Open **Firebase Console → Authentication**.
@@ -164,9 +403,66 @@ without `authorId` or `authorName`; the real UID is in a private
 counter can only go up by one and never above five, and reveal actions must
 write a `revealLogs` audit record with a reason before the identity is read.
 
+The events rules let any verified student host an event and read public events
+from other colleges. Registrations compare the event's counter after the batch
+with its capacity, so registration is only accepted while it is open and the
+event is not full. Notice rules check your `/users/{uid}` role and badges before
+allowing a post or a pin. Registration documents now also require a 12-character
+`checkInCode`, and only the event host can move the three check-in fields.
+
+The Learn rules require a verified email, the author's own `collegeId` and UID, a
+public `https://` link, and zeroed counters on create. PYQ fields are required on
+PYQs and rejected on notes and resources. Rating and bookmark counters can only
+change together with the matching rating or bookmark document written in the same
+batch, and the score always equals the size of `upvotedBy`.
+
+Doubt rules keep each question in its college, require the asker's own UID and
+name, allow at most three (doubts) or two (answers) `https://` image links, and
+force `status = "open"` with no accepted answer on create. Only the asker can
+accept: the batch must mark the doubt solved, point `acceptedAnswerId` at a real
+answer in that doubt, set that answer `accepted`, and clear any previous accepted
+answer; an answer written by the asker is refused. `answerCount` may only move by
+exactly one, and an accepted answer cannot be deleted.
+
+Tutoring rules give each student one tutor document (their own UID), require the
+tutor's college to match the reader's, and let only the owner edit the profile
+fields or flip `active`. Session requests can only be read by the two students on
+them, and their status moves only pending → accepted/declined (tutor), accepted →
+completed (tutor), or pending/accepted → cancelled (student). A review requires a
+completed request that belongs to the caller and moves the tutor's rating counters
+in the same batch.
+
+Market rules keep each listing in the seller's college, require the seller's own
+UID, names, and profile username, limit image links to four `https://` addresses,
+and enforce the price rule (`sell` above zero, `free`/`exchange` exactly zero).
+Only the seller can edit the details, delete, move the status among the three
+allowed values, and extend `expiresAt` (never shorten it). A named buyer must be a
+real same-college student and not the seller. Wishlist and report counts move by
+exactly one, and a seller review requires a sold listing whose `buyerId` is the
+caller, writing the review and the seller's stats in the same batch.
+
 Colleges are readable by everyone on purpose: the sign-up screen has to show the
 college list before the student has an account. Nobody can write colleges from
 the app; you add them in the console.
+
+Safety rules are included. A Campus SOS document is keyed by the student's UID; only
+the owner creates or cancels an alert, and starting a new one over a finished alert
+rewrites every field. Security and admins in the same college can only move
+`active → acknowledged → resolved` and cannot create or delete alerts. Campus
+alerts are readable by the whole college but written only by security or admins,
+with `authorBadge` checked against the caller's role or badge. Reports now carry
+`collegeId`, are readable only by same-college security and admins, and can be
+closed once as `reviewed` or `dismissed` with a note of at most 200 characters.
+The `users` rules still reject any client change to `role` or `badges`, and allow
+the owner to set the optional emergency contact fields (60 and 20 characters).
+
+The settings rules add an owner-only
+`/users/{uid}/settings/preferences` document with a fixed shape: message privacy
+is `everyone` or `followers`, profile visibility is always `college`, and the
+notification switches and quiet-hour minutes are booleans and integers. Direct
+chat creation reads the recipient's copy and refuses a new chat when the choice
+is `followers` and neither student follows the other. The owner may delete their
+own `/users/{uid}` document, which is the last data step of account deletion.
 
 The rules also require a **verified email** for every other collection. An account
 that has not opened the verification link cannot read or write profiles, posts, or
@@ -175,9 +471,10 @@ chats even if a modified client skips the verification screen. See
 
 ## 7. Create the composite indexes
 
-The feed, story, chat, and board queries need eight composite indexes. You can
-either let the app create them on first use (Firebase logs a link in Logcat) or
-create them now.
+The feed, story, chat, board, notice, event, Learn, doubt, tutoring, market,
+collab, karma, safety, and alumni queries need seventy-three composite indexes.
+You can either let the app create them on first use (Firebase logs a link in
+Logcat) or create them now.
 
 From the project root, with the Firebase CLI installed and logged in:
 
@@ -197,6 +494,69 @@ Or create them by hand in **Firestore Database → Indexes → Composite**:
 | `threads` | `collegeId` ascending, `pinned` descending, `createdAt` descending |
 | `threads` | `collegeId` ascending, `score` descending, `createdAt` descending |
 | `revealLogs` | `boardId` ascending, `createdAt` descending |
+| `notices` | `collegeId` ascending, `pinned` descending, `createdAt` descending |
+| `events` | `collegeId` ascending, `startsAt` ascending |
+| `events` | `collegeId` ascending, `category` ascending, `startsAt` ascending |
+| `events` | `visibility` ascending, `startsAt` ascending |
+| `events` | `visibility` ascending, `category` ascending, `startsAt` ascending |
+| `registrations` (collection group) | `uid` ascending, `createdAt` descending |
+| `resources` | `collegeId` ascending, `type` ascending, `createdAt` descending |
+| `resources` | `collegeId` ascending, `type` ascending, `score` descending, `createdAt` descending |
+| `resources` | `collegeId` ascending, `type` ascending, `title` ascending |
+| `resources` | `collegeId`, `type`, `semester`, `createdAt` descending |
+| `resources` | `collegeId`, `type`, `semester`, `score` descending, `createdAt` descending |
+| `resources` | `collegeId`, `type`, `subject`, `createdAt` descending |
+| `resources` | `collegeId`, `type`, `subject`, `score` descending, `createdAt` descending |
+| `resources` | `collegeId`, `type`, `examYear`, `createdAt` descending |
+| `resources` | `collegeId`, `type`, `examYear`, `score` descending, `createdAt` descending |
+| `resources` | `collegeId`, `type`, `examType`, `createdAt` descending |
+| `resources` | `collegeId`, `type`, `examType`, `score` descending, `createdAt` descending |
+| `resources` | `authorId` ascending, `createdAt` descending |
+| `doubts` | `collegeId`, `createdAt` descending |
+| `doubts` | `collegeId`, `score` descending, `createdAt` descending |
+| `doubts` | `collegeId`, `status`, `createdAt` descending |
+| `doubts` | `collegeId`, `status`, `score` descending, `createdAt` descending |
+| `doubts` | `collegeId`, `semester`, `createdAt` descending |
+| `doubts` | `collegeId`, `semester`, `score` descending, `createdAt` descending |
+| `doubts` | `collegeId`, `subject`, `createdAt` descending |
+| `doubts` | `collegeId`, `subject`, `score` descending, `createdAt` descending |
+| `doubts` | `collegeId`, `status`, `semester`, `createdAt` descending |
+| `doubts` | `collegeId`, `status`, `semester`, `score` descending, `createdAt` descending |
+| `doubts` | `collegeId`, `status`, `subject`, `createdAt` descending |
+| `doubts` | `collegeId`, `status`, `subject`, `score` descending, `createdAt` descending |
+| `doubts` | `authorId`, `createdAt` descending |
+| `answers` (collection group) | `authorId`, `createdAt` descending |
+| `tutors` | `collegeId`, `active`, `createdAt` descending |
+| `tutors` | `collegeId`, `active`, `subjects` array-contains, `createdAt` descending |
+| `tutorRequests` | `studentId`, `updatedAt` descending |
+| `tutorRequests` | `tutorId`, `updatedAt` descending |
+| `listings` | `collegeId`, `status`, `createdAt` descending |
+| `listings` | `collegeId`, `status`, `price` ascending, `createdAt` descending |
+| `listings` | `collegeId`, `status`, `category`, `createdAt` descending |
+| `listings` | `collegeId`, `status`, `category`, `price` ascending, `createdAt` descending |
+| `listings` | `collegeId`, `status`, `dealType`, `createdAt` descending |
+| `listings` | `collegeId`, `status`, `dealType`, `price` ascending, `createdAt` descending |
+| `listings` | `collegeId`, `status`, `condition`, `createdAt` descending |
+| `listings` | `collegeId`, `status`, `condition`, `price` ascending, `createdAt` descending |
+| `listings` | `collegeId`, `status`, `title` |
+| `listings` | `sellerId`, `createdAt` descending |
+| `partnerPosts` | `collegeId`, `kind`, `createdAt` descending |
+| `partnerPosts` | `collegeId`, `kind`, `subject`, `createdAt` descending |
+| `partnerPosts` | `authorId`, `createdAt` descending |
+| `requests` (collection group) | `uid`, `createdAt` descending |
+| `users` | `collegeId`, `karma` descending |
+| `users` | `collegeId`, `skills` array-contains, `name` ascending |
+| `karmaLedger` | `userId`, `createdAt` descending |
+| `sosAlerts` | `collegeId`, `status`, `updatedAt` descending |
+| `campusAlerts` | `collegeId`, `createdAt` descending |
+| `campusAlerts` | `collegeId`, `severity`, `createdAt` descending |
+| `reports` | `collegeId`, `createdAt` descending |
+
+The `registrations`, `answers`, and `requests` rows are **collection group**
+indexes, so pick **Collection group** (not **Collection**) when you create them by
+hand, and use the collection IDs `registrations`, `answers`, and `requests`. Every
+other row is a normal collection index; all fields are ascending unless the row
+says descending. For the skill row, pick **Array contains** for `skills`.
 
 Index builds take a few minutes. Until they finish, the feed, story bar, or chat
 inbox shows an error with a retry action and Logcat prints the console link.
@@ -288,6 +648,104 @@ IDs; tokens still work and are accepted by both the relay and the console.
     written in the console.
 27. Make six anonymous posts or comments in one UTC day. The sixth is blocked with
     the daily-limit message.
+28. Open the **Events** tab. With an admin, faculty, or student-council profile,
+    tap **New notice**, post one, and pin it. It moves to the top for everyone in
+    the college. A normal student account sees the list but no **New notice**
+    button.
+29. From any verified account, tap **Host an event**, fill in the title,
+    category, venue, start and end times, and a capacity, then publish. It appears
+    under **My College** in start-time order.
+30. Host a second event with visibility **All colleges**, sign in with an account
+    from another college, and check that it appears under **Discover**. A
+    college-only event must not appear there.
+31. Use a category chip and confirm the list filters. Scroll to the bottom to check
+    **Load more** adds the next ten.
+32. Open an event and watch the countdown update every second. Near the start time
+    it changes to **Live now**, and after the end time to **Ended**.
+33. Register from a second account and reload the host's screen: the host sees
+    **Registered students** with names and usernames, and the counter and capacity
+    update. Try to register past capacity and confirm the app refuses.
+34. Tap **Add to calendar** on an upcoming event and confirm the system calendar
+    opens with the title, time, and venue filled in.
+35. Register for an event, then find it under **Going**. Unregister and confirm it
+    disappears.
+36. As the host, close registration, then try to register from another account.
+    Edit the event, delete it, and confirm it leaves every list.
+37. Report an event from a non-host account and check the `/reports` document in
+    the console uses `targetType: "event"`.
+38. Register for an event and tap **My ticket**. A large black QR code on a white
+    background appears with the event title, your name, and your username, and the
+    screen gets brighter. Leave and return; the code still shows with no network.
+39. As the host, open the event and tap **Scan tickets**. Allow the camera, point
+    it at the attendee's ticket, and confirm **Checked in: Name** appears. Scan the
+    same ticket again and confirm **Already checked in**.
+40. Scan a QR code from a different event (or any other QR code) and confirm
+    **Invalid ticket**.
+41. Deny the camera permission, use the username search in the scanner, and tap
+    **Check in**; the badge appears in the host's registered list.
+42. Confirm the host list shows "1 / 32 checked in" (or the real numbers), a
+    **Checked in** badge, and an **Undo** action that clears it.
+43. Register for an event that starts more than a day away, wait for the scheduled
+    reminder (or shorten the delay for a test build), and tap it: the event opens.
+    Unregister and confirm no reminder arrives.
+44. Open the **Learn** tab. The three segments are **Notes**, **PYQs**, and
+    **Resources**. Tap **Upload**, upload a file to Google Drive, share it as
+    "Anyone with the link", and paste that link with a title, subject, and
+    semester. A normal `http://` link is rejected.
+45. Switch to **PYQs** and upload with the exam year and exam type. The PYQ fields
+    only appear for PYQs; a note saved without them opens normally.
+46. Open the item, tap **Open link**, and check the browser opens. Upvote it, rate
+    it from a second account, change that rating, and confirm the average and the
+    count in the detail screen move the way the rules describe (a change keeps the
+    count the same). Bookmark it and check **bookmarks** in the console under
+    `/users/{uid}/bookmarks`, then open the Learn header icon to see **My uploads**
+    and **Bookmarks**.
+47. Use the semester, subject, year, and exam-type chips one at a time, then switch
+    **New** / **Top** and press **Load more**. Type into the search field: results
+    are titles that start with that text, newest first.
+48. Report someone else's resource and check `/reports` uses
+    `targetType: "resource"`. As the author, delete your item and confirm it leaves
+    every list. Block its author from another account and confirm it disappears.
+49. Open **Learn → Doubts**, tap **Ask a doubt**, and post a question with an
+    optional image link. It appears under **Open**.
+50. From a second account, answer it. The answer count goes up, and the answer
+    appears below the question.
+51. As the asker, tap **Accept** on that answer. The doubt moves to **Solved**, the
+    answer shows the check icon and sits first, and accepting your own answer is
+    not offered.
+52. Try **Delete** on the accepted answer as its author: it is refused. Delete an
+    unaccepted answer instead and check the count drops. Upvote the doubt and an
+    answer, then report one and check `targetType: "doubt"` or
+    `"doubt_answer"` in `/reports`.
+53. Open the Learn header menu → **My doubts** and **My answers**; both lists show
+    your items and open the doubt.
+54. Open **Learn → Tutors** and tap **Become a tutor**. Add subjects, a bio, an
+    availability line, and a mode, then save. The card appears in the list with
+    your rating.
+55. From a second account, open your card, send a session request, then use
+    **Message tutor** and confirm the chat opens. Send three more requests: the
+    fourth is refused with the three-pending message.
+56. In **My tutoring**, accept the request as the tutor, mark it completed, and
+    rate it from the student account. Check the tutor's rating and session count
+    update. Try to rate the same session twice and confirm the app refuses.
+57. Open **Market**, tap **Sell something**, and post a book listing with a price.
+    It appears under **Books** with its price, condition, and pickup location.
+58. Tap the listing, then the heart, and check it appears under the header menu →
+    **Wishlist** and that the wishlist count on the listing went up by one.
+59. From a second account, open the same listing and tap **Chat with seller**. The
+    chat opens with an editable "About: {title}" line and nothing is sent until
+    the student taps send.
+60. As the seller, open **My listings**, then the listing, and try **Mark
+    reserved**, **Mark available**, and **Mark sold** with the second account's
+    username as buyer. Check the status badge changes each time.
+61. From the buyer account, open the sold listing and tap **Rate the seller**. The
+    rating appears on the listing and on the seller's public profile. Rating the
+    same sale twice is refused.
+62. As the seller, tap **Edit**, change the title, and save. Confirm the old title
+    is gone everywhere, and that **Delete** removes the listing.
+63. Report a listing from another account and check `/reports` uses
+    `targetType: "listing"`. Try to edit another student's listing and confirm the
+    rules refuse it.
 
 ## Troubleshooting
 
@@ -331,6 +789,57 @@ IDs; tokens still work and are accepted by both the relay and the console.
 - **A chat shows "Message request sent"** — the other student does not follow you
   and you do not follow them. They accept it from the requests section of their
   Messages screen.
+- **Events or notices fail with "The query requires an index"** — create the
+  five event and notice indexes from step 7. The **Going** list needs the
+  `registrations` collection-group index, which is a different type of index.
+- **"New notice" is missing, or posting is denied** — notices require
+  `role: "admin"` or `role: "faculty"`, or `student_council` in `badges`. Those
+  fields are set in the Firebase console, not in the app.
+- **"Registration is closed" or "This event is full"** — the host closed
+  registration, the capacity was reached, or the event already ended. The host
+  can reopen registration from the event screen.
+- **A ticket says it has no code** — that registration was created before the QR
+  ticket update. Unregister and register again to get a code.
+- **The scanner says "Only the host can scan tickets"** — the account signed in is
+  not the event's `hostId`. Hosts scan only their own events.
+- **Learn fails with "The query requires an index"** — create the twelve
+  `resources` indexes from step 7, or open the link Logcat prints.
+- **"Missing or insufficient permissions" on an upvote, rating, or bookmark** —
+  publish the latest rules. These counters only move with their matching rating
+  or bookmark document in the same batch; an old rules file or a partial write is
+  denied.
+- **A resource link does not open** — the link must be a public `https://` page,
+  and a Drive file must be shared as "Anyone with the link". The app cannot check
+  whether the file still exists.
+- **Doubts or tutors fail with "The query requires an index"** — create the
+  eighteen doubt and tutoring indexes from step 7, or open the link Logcat prints.
+- **"You can't accept your own answer"** — that is the rule, not a bug: the asker
+  accepts someone else's answer. The button is also hidden for your own answers.
+- **Accepting an answer is denied** — publish the latest rules; the accept batch
+  must update the doubt, the chosen answer, and any previous accepted answer
+  together.
+- **"You already have 3 pending requests"** — that check runs in the app. Cancel a
+  pending or accepted request from **My tutoring** and try again.
+- **A tutor rating looks too high** — tutor rating counters are only loosely bound
+  by rules (see `docs/DATA_MODEL.md`); reset them in the console if needed.
+- **"The query requires an index" on the Market tab** — create the ten `listings`
+  indexes from step 7, or open the link Logcat prints.
+- **A posted listing is missing** — listings expire after 60 days and are filtered
+  in the app; the seller can **Renew for 60 days** from the listing screen when it
+  is within seven days of expiring.
+- **"No student in your college has that username"** — the buyer must have
+  finished onboarding in the same college; usernames are case-insensitive.
+- **Rating the seller is denied** — the listing must be marked sold with that buyer
+  named, and the seller cannot be the buyer. Re-check the buyer username.
+- **A listing shows the wrong price after switching to Free** — free and exchange
+  listings always store a price of zero; the form clears it for you.
+- **The scanner is black or the camera never starts** — the camera permission is
+  denied, or another app is using the camera. Grant the permission, or use the
+  username search below the preview.
+- **No event reminder** — reminders are local and only for events you registered
+  for while more than 24 hours (and 1 hour) remained. Notifications may also be
+  turned off for the app, and WorkManager can deliver a reminder a few minutes
+  late.
 - **No verification email** — check spam, then use **Resend email** on the verify
   screen.
 - **Username already taken** — usernames are unique and stored in

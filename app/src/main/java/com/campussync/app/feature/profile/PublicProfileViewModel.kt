@@ -8,9 +8,11 @@ import com.campussync.app.core.ui.components.UiState
 import com.campussync.app.data.model.AppException
 import com.campussync.app.data.model.ReportReason
 import com.campussync.app.data.model.ReportTarget
+import com.campussync.app.data.model.SellerStats
 import com.campussync.app.data.model.UserProfile
 import com.campussync.app.domain.repository.AuthRepository
 import com.campussync.app.domain.repository.ChatRepository
+import com.campussync.app.domain.repository.MarketRepository
 import com.campussync.app.domain.repository.SafetyRepository
 import com.campussync.app.domain.repository.UserRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -38,7 +40,8 @@ class PublicProfileViewModel @Inject constructor(
     private val userRepository: UserRepository,
     private val authRepository: AuthRepository,
     private val safetyRepository: SafetyRepository,
-    private val chatRepository: ChatRepository
+    private val chatRepository: ChatRepository,
+    private val marketRepository: MarketRepository
 ) : ViewModel() {
 
     private val uid: String = savedStateHandle.get<String>(Routes.PublicProfileArg).orEmpty()
@@ -52,9 +55,14 @@ class PublicProfileViewModel @Inject constructor(
     private val _openChatId = MutableStateFlow<String?>(null)
     val openChatId: StateFlow<String?> = _openChatId.asStateFlow()
 
+    /** Marketplace rating, so a seller's average shows on their profile too. */
+    private val _sellerStats = MutableStateFlow<SellerStats?>(null)
+    val sellerStats: StateFlow<SellerStats?> = _sellerStats.asStateFlow()
+
     init {
         load()
         loadSafetyState()
+        loadSellerStats()
     }
 
     fun load() {
@@ -79,6 +87,19 @@ class PublicProfileViewModel @Inject constructor(
                     error.message
                         ?: "This profile is private or belongs to another college."
                 )
+            }
+        }
+    }
+
+    private fun loadSellerStats() {
+        if (uid.isBlank()) return
+
+        viewModelScope.launch {
+            try {
+                _sellerStats.value = marketRepository.getSellerStats(uid)
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                // A missing rating should never block the profile.
             }
         }
     }

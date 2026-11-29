@@ -12,32 +12,62 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.core.content.ContextCompat
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.campussync.app.core.navigation.CampusSyncApp
 import com.campussync.app.core.ui.theme.CampusSyncTheme
+import com.campussync.app.data.model.ThemeMode
+import com.campussync.app.feature.settings.AppearanceViewModel
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
     private var pendingChatId by mutableStateOf<String?>(null)
+    private var pendingEventId by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         pendingChatId = intent?.getStringExtra(EXTRA_CHAT_ID)
+        pendingEventId = intent?.getStringExtra(EXTRA_EVENT_ID)
 
         setContent {
-            CampusSyncTheme {
-                NotificationPermissionEffect()
-                CampusSyncApp(
-                    initialChatId = pendingChatId,
-                    onInitialChatHandled = { pendingChatId = null }
+            val appearance: AppearanceViewModel = hiltViewModel()
+            val settings by appearance.settings.collectAsStateWithLifecycle()
+            val darkTheme = when (settings.theme) {
+                ThemeMode.System -> isSystemInDarkTheme()
+                ThemeMode.Light -> false
+                ThemeMode.Dark -> true
+            }
+            val density = LocalDensity.current
+
+            // Font size is a scale over the system density, so the rest of the
+            // layout keeps its dp sizes and only text grows or shrinks.
+            CompositionLocalProvider(
+                LocalDensity provides Density(
+                    density = density.density,
+                    fontScale = density.fontScale * settings.fontSize.scale
                 )
+            ) {
+                CampusSyncTheme(darkTheme = darkTheme) {
+                    NotificationPermissionEffect()
+                    CampusSyncApp(
+                        initialChatId = pendingChatId,
+                        onInitialChatHandled = { pendingChatId = null },
+                        initialEventId = pendingEventId,
+                        onInitialEventHandled = { pendingEventId = null }
+                    )
+                }
             }
         }
     }
@@ -46,10 +76,12 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         pendingChatId = intent.getStringExtra(EXTRA_CHAT_ID)
+        pendingEventId = intent.getStringExtra(EXTRA_EVENT_ID)
     }
 
     companion object {
         const val EXTRA_CHAT_ID = "com.campussync.app.extra.CHAT_ID"
+        const val EXTRA_EVENT_ID = "com.campussync.app.extra.EVENT_ID"
     }
 }
 

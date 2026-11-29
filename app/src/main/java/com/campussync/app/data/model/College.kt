@@ -9,5 +9,7 @@ data class College(
     val id: String = "",
     val name: String = "",
     val emailDomains: List<String> = emptyList(),
+    /** Optional campus security number, editable only in the Firebase console. */
+    val securityPhone: String = "",
     val createdAt: Long? = null
 )

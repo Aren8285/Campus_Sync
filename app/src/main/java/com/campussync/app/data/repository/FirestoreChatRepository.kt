@@ -16,6 +16,7 @@ import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Query
 import com.google.firebase.messaging.FirebaseMessaging
 import java.util.Date
@@ -158,9 +159,10 @@ class FirestoreChatRepository @Inject constructor(
         // away. Everyone else goes through the message request flow.
         val connected = follows(me.uid, other.uid) || follows(other.uid, me.uid)
 
-        reference.set(
-            mapOf(
-                "type" to ChatType.Direct.wireValue,
+        try {
+            reference.set(
+                mapOf(
+                    "type" to ChatType.Direct.wireValue,
                 "title" to "",
                 "members" to listOf(me.uid, other.uid),
                 "memberNames" to mapOf(
@@ -178,9 +180,21 @@ class FirestoreChatRepository @Inject constructor(
                 } else {
                     ChatStatus.Request.wireValue
                 },
-                "requestedBy" to if (connected) "" else me.uid
-            )
-        ).awaitCompletion()
+                    "requestedBy" to if (connected) "" else me.uid
+                )
+            ).awaitCompletion()
+        } catch (error: Exception) {
+            if (error is CancellationException) throw error
+            // The target's "followers only" preference is enforced server-side, so
+            // this is the failure a non-connected student sees.
+            if (error is FirebaseFirestoreException &&
+                error.code == FirebaseFirestoreException.Code.PERMISSION_DENIED &&
+                !connected
+            ) {
+                throw AppException("This student only accepts messages from followers.")
+            }
+            throw error
+        }
 
         reference.id
     }

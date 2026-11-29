@@ -61,6 +61,7 @@ import com.campussync.app.core.ui.components.ReportDialog
 import com.campussync.app.core.ui.components.ScreenHeader
 import com.campussync.app.core.ui.components.TagChip
 import com.campussync.app.core.ui.components.UiState
+import com.campussync.app.data.local.AppSettingsStore
 import com.campussync.app.core.util.formatRelativeTime
 import com.campussync.app.data.model.AppException
 import com.campussync.app.data.model.Board
@@ -100,7 +101,8 @@ class ThreadDetailViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val userRepository: UserRepository,
     private val boardRepository: BoardRepository,
-    private val safetyRepository: SafetyRepository
+    private val safetyRepository: SafetyRepository,
+    private val appSettings: AppSettingsStore
 ) : ViewModel() {
 
     private val boardId: String =
@@ -120,7 +122,8 @@ class ThreadDetailViewModel @Inject constructor(
     private val _isSending = MutableStateFlow(false)
     val isSending: StateFlow<Boolean> = _isSending.asStateFlow()
 
-    private val _postAnonymously = MutableStateFlow(false)
+    // Comments follow the same Ghost Mode default as new threads.
+    private val _postAnonymously = MutableStateFlow(appSettings.cached.ghostDefault)
     val postAnonymously: StateFlow<Boolean> = _postAnonymously.asStateFlow()
 
     private val _message = MutableStateFlow<String?>(null)

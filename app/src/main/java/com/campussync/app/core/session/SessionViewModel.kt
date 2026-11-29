@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -30,6 +31,9 @@ class SessionViewModel @Inject constructor(
 
     private val retryTrigger = MutableStateFlow(0)
     private val startupComplete = MutableStateFlow(false)
+
+    // Alumni conversion runs at most once per app session, after the profile loads.
+    private var alumniChecked = false
 
     init {
         viewModelScope.launch {
@@ -64,6 +68,17 @@ class SessionViewModel @Inject constructor(
                             )
 
                             else -> userRepository.observeUser(user.uid)
+                                .onEach { profile ->
+                                    if (profile != null && !alumniChecked) {
+                                        alumniChecked = true
+                                        try {
+                                            userRepository.convertToAlumniIfDue(profile)
+                                        } catch (error: Exception) {
+                                            if (error is CancellationException) throw error
+                                            Log.w(TAG, "Could not update alumni status", error)
+                                        }
+                                    }
+                                }
                                 .map { profile ->
                                     if (profile == null) {
                                         SessionState.NeedsOnboarding(user.uid)

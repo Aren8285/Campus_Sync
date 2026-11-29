@@ -31,6 +31,13 @@ service cloud.firestore {
       return isSignedIn() && myCollegeId() == collegeId;
     }
 
+    // Campus safety staff: the "admin" role or the "security" badge, both of
+    // which can only be granted by editing the user document in the console.
+    function isSecurityOrAdmin(collegeId) {
+      return isSameCollege(collegeId)
+        && (myProfile().role == 'admin' || 'security' in myProfile().badges);
+    }
+
     function isBoardModerator(boardId) {
       return isSignedIn()
         && request.auth.uid in get(/databases/$(database)/documents/boards/$(boardId)).data.moderatorIds;
@@ -60,6 +67,15 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/colleges/$(collegeId)).data.emailDomains.hasAny([myEmailDomain()]);
     }
 
+    // Notices are announcements, not student chatter: only admins, faculty, and
+    // student-council members can write or pin them.
+    function canPostNotices() {
+      return isSignedIn()
+        && (myProfile().role == 'admin'
+          || myProfile().role == 'faculty'
+          || 'student_council' in myProfile().badges);
+    }
+
     // The sign-up screen needs the college list before a Firebase account exists,
     // so colleges are readable by everyone. Nobody can write them from the app.
     match /colleges/{collegeId} {
@@ -83,39 +99,189 @@ service cloud.firestore {
         && request.resource.data.avatarUrl.size() <= 500
         && (request.resource.data.avatarUrl == ''
           || request.resource.data.avatarUrl.matches('^https://.+$'))
+        && request.resource.data.get('emergencyContactName', '') is string
+        && request.resource.data.get('emergencyContactName', '').size() <= 60
+        && request.resource.data.get('emergencyContactPhone', '') is string
+        && request.resource.data.get('emergencyContactPhone', '').size() <= 20
         && request.resource.data.collegeId is string
         && request.resource.data.collegeId.size() > 0
-        && collegeAcceptsMyEmail(request.resource.data.collegeId);
+        && collegeAcceptsMyEmail(request.resource.data.collegeId)
+        // Existing profiles without the field behave as May (5).
+        && request.resource.data.get('graduationMonth', 5) is int
+        && request.resource.data.get('graduationMonth', 5) >= 1
+        && request.resource.data.get('graduationMonth', 5) <= 12;
+
+      // Karma only grows, and only by one of the fixed amounts the app can
+      // award. Rules cannot name the ledger entry that pays it (its ID contains
+      // the reason, the item and the actor), so a modified client could add
+      // karma without an entry. The rule that proves the pairing lives in
+      // /karmaLedger: it requires this document to grow by the exact delta in the
+      // same commit. See docs/SETUP.md for what that does and does not cover.
+      function validKarma(before, after) {
+        return after.karma is int
+          && after.karma >= before.karma
+          && (after.karma == before.karma
+            || after.karma - before.karma in [1, 2, 5, 10]);
+      }
+
+      // A flair is a free cosmetic unlock: the owner may keep it empty or pick
+      // one their own karma has reached. Nothing is deducted.
+      function flairFloor(value) {
+        return value == 'early_bird' ? 25
+          : value == 'night_owl' ? 50
+          : value == 'bookworm' ? 100
+          : value == 'code_monkey' ? 200
+          : -1;
+      }
+
+      function validFlair(data) {
+        return data.get('flair', '') is string
+          && data.get('flair', '').size() <= 20
+          && (data.get('flair', '') == ''
+            || (flairFloor(data.get('flair', '')) >= 0
+              && data.karma >= flairFloor(data.get('flair', ''))));
+      }
 
       // Edits can only touch the editable fields. The protected fields are checked
       // separately so they can never change.
-      allow update: if isOwner(uid)
-        && request.resource.data.collegeId == resource.data.collegeId
-        && request.resource.data.role == resource.data.role
-        && request.resource.data.karma == resource.data.karma
-        && request.resource.data.badges == resource.data.badges
-        // Bio and photo are bounded here too, so a modified client cannot store
-        // an oversized profile that other students' chat docs would copy.
-        && request.resource.data.bio is string
-        && request.resource.data.bio.size() <= 300
-        && request.resource.data.avatarUrl is string
-        && request.resource.data.avatarUrl.size() <= 500
-        && (request.resource.data.avatarUrl == ''
-          || request.resource.data.avatarUrl.matches('^https://.+$'))
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'name',
-          'username',
-          'department',
-          'year',
-          'graduationYear',
-          'bio',
-          'avatarUrl',
-          'skills',
-          'interests'
-        ]);
+      allow update: if (
+        // The owner edits their own profile, flair, and (only upward) karma.
+        isOwner(uid)
+          && request.resource.data.collegeId == resource.data.collegeId
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.badges == resource.data.badges
+          // Karma is awarded by other students through the ledger; the owner can
+          // never raise their own, not even by a fixed step.
+          && request.resource.data.karma == resource.data.karma
+          && validFlair(request.resource.data)
+          // Bio and photo are bounded here too, so a modified client cannot store
+          // an oversized profile that other students' chat docs would copy.
+          && request.resource.data.bio is string
+          && request.resource.data.bio.size() <= 300
+          && request.resource.data.avatarUrl is string
+          && request.resource.data.avatarUrl.size() <= 500
+          && (request.resource.data.avatarUrl == ''
+            || request.resource.data.avatarUrl.matches('^https://.+$'))
+          && request.resource.data.get('emergencyContactName', '') is string
+          && request.resource.data.get('emergencyContactName', '').size() <= 60
+          && request.resource.data.get('emergencyContactPhone', '') is string
+          && request.resource.data.get('emergencyContactPhone', '').size() <= 20
+          && request.resource.data.get('graduationMonth', 5) is int
+          && request.resource.data.get('graduationMonth', 5) >= 1
+          && request.resource.data.get('graduationMonth', 5) <= 12
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'name',
+            'username',
+            'department',
+            'year',
+            'graduationYear',
+            'graduationMonth',
+            'bio',
+            'avatarUrl',
+            'skills',
+            'interests',
+            'flair',
+            'emergencyContactName',
+            'emergencyContactPhone'
+          ])
+      ) || (
+        // Another student in the same college raises this student's karma by one
+        // fixed amount. This branch exists because the award is written by the
+        // actor, not the receiver. Rules cannot name the ledger entry from here
+        // (its ID contains the reason, the item and the actor), so the strict
+        // pairing lives in /karmaLedger; here karma is only allowed to grow by a
+        // single fixed step and nothing else may change.
+        isSignedIn()
+          && myUid() != uid
+          && isSameCollege(resource.data.collegeId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['karma'])
+          && request.resource.data.karma > resource.data.karma
+          && validKarma(resource.data, request.resource.data)
+      ) || (
+        // Automatic alumni status. A graduation month counts as still studying;
+        // the switch happens from the month after it. Rules cannot run on a
+        // schedule, so the app performs this once when the student opens it, and
+        // only these two fields may move. Everything else (karma, badges, posts)
+        // stays, and no other role change is possible from the client.
+        isOwner(uid)
+          && resource.data.role == 'student'
+          && request.resource.data.role == 'alumni'
+          && request.resource.data.alumniSince == request.time
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'role',
+            'alumniSince'
+          ])
+          && (
+            resource.data.graduationYear < request.time.year()
+            || (resource.data.graduationYear == request.time.year()
+              && resource.data.get('graduationMonth', 5) < request.time.month())
+          )
+      );
 
-      // Profiles are removed by a future account-deletion flow, not by the client.
-      allow delete: if false;
+      // Account deletion runs from Settings: the owner removes their own profile
+      // after clearing their subcollections (see docs/SETUP.md).
+      allow delete: if isOwner(uid);
+
+      // Saved Learn items. Private to the owner. The resource's bookmarkCount
+      // moves by one in the same batch; the resource rules check that pairing.
+      match /bookmarks/{resourceId} {
+        allow read, delete: if isOwner(uid);
+
+        allow create: if isOwner(uid)
+          && request.resource.data.resourceId == resourceId
+          && request.resource.data.type in ['note', 'pyq', 'resource']
+          && request.resource.data.title is string
+          && request.resource.data.title.size() > 0
+          && request.resource.data.title.size() <= 100
+          && request.resource.data.createdAt == request.time;
+
+        allow update: if false;
+      }
+
+      // Saved market listings. Private to the owner. The listing's wishlistCount
+      // moves by one in the same batch; the listing rules check the size of that
+      // change, not the pairing.
+      match /wishlist/{listingId} {
+        allow read, delete: if isOwner(uid);
+
+        allow create: if isOwner(uid)
+          && request.resource.data.listingId == listingId
+          && request.resource.data.title is string
+          && request.resource.data.title.size() <= 100
+          && request.resource.data.createdAt == request.time;
+
+        allow update: if false;
+      }
+
+      // The owner's privacy and notification choices. Only the owner reads or
+      // writes this document; rules for chat creation read the target's copy
+      // server-side to enforce "followers only".
+      match /settings/{documentId} {
+        function validPreferences() {
+          return request.resource.data.messagePrivacy in ['everyone', 'followers']
+            // The only value the app offers, so no unenforceable option is stored.
+            && request.resource.data.profileVisibility == 'college'
+            && request.resource.data.showTyping is bool
+            && request.resource.data.ghostDefault is bool
+            && request.resource.data.notifyMessages is bool
+            && request.resource.data.notifyEvents is bool
+            && request.resource.data.notifyCampusAlerts is bool
+            && request.resource.data.notifySos is bool
+            && request.resource.data.notifyMentorship is bool
+            && request.resource.data.quietHoursEnabled is bool
+            && request.resource.data.quietStart is int
+            && request.resource.data.quietStart >= 0
+            && request.resource.data.quietStart < 1440
+            && request.resource.data.quietEnd is int
+            && request.resource.data.quietEnd >= 0
+            && request.resource.data.quietEnd < 1440
+            && request.resource.data.updatedAt == request.time;
+        }
+
+        allow read, delete: if isOwner(uid);
+
+        allow create, update: if isOwner(uid) && validPreferences();
+      }
 
       // FCM registration tokens. Only the owner can see or change their devices.
       match /devices/{tokenId} {
@@ -199,6 +365,8 @@ service cloud.firestore {
               && request.resource.data.authorId == myUid()
               && request.resource.data.authorName == myProfile().name)
             || (request.resource.data.isAnonymous == true
+              // Only students may post anonymously; alumni cannot.
+              && myProfile().role == 'student'
               && !('authorId' in request.resource.data)
               && !('authorName' in request.resource.data)
               && request.resource.data.anonAlias is string
@@ -283,6 +451,8 @@ service cloud.firestore {
                 && request.resource.data.authorId == myUid()
                 && request.resource.data.authorName == myProfile().name)
               || (request.resource.data.isAnonymous == true
+                // Only students may comment anonymously; alumni cannot.
+                && myProfile().role == 'student'
                 && !('authorId' in request.resource.data)
                 && !('authorName' in request.resource.data)
                 && request.resource.data.anonAlias is string
@@ -456,6 +626,823 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // College notices. Every student in the college reads them; only admins,
+    // faculty, and student-council members create or pin them. The author or a
+    // college admin can delete one.
+    match /notices/{noticeId} {
+      allow read: if isSignedIn() && isSameCollege(resource.data.collegeId);
+
+      allow create: if canPostNotices()
+        && request.resource.data.collegeId == myCollegeId()
+        && request.resource.data.authorId == myUid()
+        && request.resource.data.authorName == myProfile().name
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 120
+        && request.resource.data.body is string
+        && request.resource.data.body.size() <= 2000
+        && request.resource.data.pinned is bool
+        && request.resource.data.createdAt == request.time;
+
+      // The only edit is the pin toggle, and only a privileged student may do it.
+      allow update: if canPostNotices()
+        && isSameCollege(resource.data.collegeId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pinned'])
+        && request.resource.data.pinned is bool;
+
+      allow delete: if isSignedIn()
+        && isSameCollege(resource.data.collegeId)
+        && (isOwner(resource.data.authorId) || myProfile().role == 'admin');
+    }
+
+    // Campus events. A "public" event is readable by every college so students
+    // can discover intercollege events; a "college" event stays in its college.
+    // Any verified student can host one, and only the host edits or deletes it.
+    match /events/{eventId} {
+      // The host edits the details, or opens and closes registration.
+      function validDetails() {
+        return request.resource.data.title is string
+          && request.resource.data.title.size() > 0
+          && request.resource.data.title.size() <= 100
+          && request.resource.data.description is string
+          && request.resource.data.description.size() <= 2000
+          && request.resource.data.category in [
+            'tech',
+            'cultural',
+            'sports',
+            'workshop',
+            'career',
+            'other'
+          ]
+          && request.resource.data.bannerUrl is string
+          && request.resource.data.bannerUrl.size() <= 500
+          && (request.resource.data.bannerUrl == ''
+            || request.resource.data.bannerUrl.matches('^https://.+$'))
+          && request.resource.data.venue is string
+          && request.resource.data.venue.size() > 0
+          && request.resource.data.venue.size() <= 200
+          && request.resource.data.startsAt is timestamp
+          && request.resource.data.endsAt is timestamp
+          && request.resource.data.endsAt >= request.resource.data.startsAt
+          && request.resource.data.capacity is int
+          && request.resource.data.capacity >= 0;
+      }
+
+      allow read: if isSignedIn()
+        && (resource.data.visibility == 'public'
+          || resource.data.collegeId == myCollegeId());
+
+      allow create: if isSignedIn()
+        && request.resource.data.hostId == myUid()
+        && request.resource.data.hostName == myProfile().name
+        && request.resource.data.collegeId == myCollegeId()
+        && request.resource.data.collegeName is string
+        && request.resource.data.collegeName.size() > 0
+        && request.resource.data.registrationOpen == true
+        && request.resource.data.visibility in ['college', 'public']
+        && request.resource.data.registeredCount == 0
+        && request.resource.data.createdAt == request.time
+        && validDetails();
+
+      allow update: if isSignedIn() && (
+        // The host edits the event details.
+        (isOwner(resource.data.hostId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'title',
+            'description',
+            'category',
+            'bannerUrl',
+            'venue',
+            'startsAt',
+            'endsAt',
+            'capacity'
+          ])
+          && validDetails())
+        ||
+        // The host opens or closes registration.
+        (isOwner(resource.data.hostId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['registrationOpen'])
+          && request.resource.data.registrationOpen is bool)
+        ||
+        // The counter moves by exactly one with a registration batch. The
+        // matching registration document is written in the same batch, which
+        // getAfter() can see (see the registrations block below).
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['registeredCount'])
+          && (
+            (request.resource.data.registeredCount == resource.data.registeredCount + 1
+              && resource.data.registrationOpen == true
+              && (resource.data.capacity == 0
+                || request.resource.data.registeredCount <= resource.data.capacity))
+            || (resource.data.registeredCount > 0
+              && request.resource.data.registeredCount == resource.data.registeredCount - 1)
+          ))
+      );
+
+      // Only the host can remove an event. Its registrations become unreachable
+      // because their rules require the event to exist.
+      allow delete: if isSignedIn() && isOwner(resource.data.hostId);
+
+      // One registration per student: the document ID is the student's UID.
+      match /registrations/{uid} {
+        function eventBefore() {
+          return get(/databases/$(database)/documents/events/$(eventId));
+        }
+
+        function eventAfter() {
+          return getAfter(/databases/$(database)/documents/events/$(eventId));
+        }
+
+        // A student reads only their own registration; the host reads the list.
+        // The ticket's checkInCode lives on this document, so this one rule keeps
+        // it away from every other student.
+        allow read: if isSignedIn()
+          && (resource.data.uid == myUid() || eventBefore().data.hostId == myUid());
+
+        allow create: if isSignedIn()
+          && uid == myUid()
+          && request.resource.data.uid == myUid()
+          && request.resource.data.name == myProfile().name
+          && request.resource.data.username == myProfile().username
+          && request.resource.data.collegeId == myCollegeId()
+          && request.resource.data.checkedIn == false
+          // The app generates a random 12-character ticket code with the
+          // registration. Rules can only check its shape, not its randomness.
+          && request.resource.data.checkInCode is string
+          && request.resource.data.checkInCode.size() == 12
+          && request.resource.data.createdAt == request.time
+          // The event must be visible to this student and open for registration.
+          && (eventBefore().data.visibility == 'public'
+            || eventBefore().data.collegeId == myCollegeId())
+          && eventBefore().data.registrationOpen == true
+          // The registration and the counter are written together, so getAfter
+          // proves the counter moved by one and stayed within capacity.
+          && eventAfter().data.registeredCount
+            == eventBefore().data.registeredCount + 1
+          && (eventBefore().data.capacity == 0
+            || eventAfter().data.registeredCount <= eventBefore().data.capacity);
+
+        allow delete: if isSignedIn()
+          && uid == myUid()
+          && resource.data.uid == myUid()
+          && eventAfter().data.registeredCount
+            == eventBefore().data.registeredCount - 1;
+
+        // Check-in is host-only. A student can never set their own checkedIn
+        // flag, and no other field of a registration can change. Only the three
+        // check-in fields move, and checkedIn toggles in one direction at a time
+        // so the host can check in and undo.
+        allow update: if isSignedIn()
+          && eventBefore().data.hostId == myUid()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'checkedIn',
+            'checkedInAt',
+            'checkedInBy'
+          ])
+          && request.resource.data.checkedIn is bool
+          && (
+            (request.resource.data.checkedIn == true
+              && resource.data.checkedIn == false
+              && request.resource.data.checkedInAt is timestamp
+              && request.resource.data.checkedInBy == myUid())
+            || (request.resource.data.checkedIn == false
+              && resource.data.checkedIn == true
+              && request.resource.data.checkedInAt == null
+              && request.resource.data.checkedInBy == '')
+          );
+      }
+    }
+
+    // Study resources: notes, previous-year papers, and general resources, all
+    // scoped to one college. Any verified student uploads; only the author edits
+    // or deletes, and the counters only move through the checked patterns.
+    match /resources/{resourceId} {
+      // Field shapes shared by create and the author's edit.
+      function validFields() {
+        return request.resource.data.title is string
+          && request.resource.data.title.size() > 0
+          && request.resource.data.title.size() <= 100
+          && request.resource.data.description is string
+          && request.resource.data.description.size() <= 500
+          && request.resource.data.subject is string
+          && request.resource.data.subject.size() > 0
+          && request.resource.data.subject.size() <= 60
+          && request.resource.data.department is string
+          && request.resource.data.department.size() <= 60
+          && request.resource.data.semester is int
+          && request.resource.data.semester >= 1
+          && request.resource.data.semester <= 8
+          && request.resource.data.linkUrl is string
+          && request.resource.data.linkUrl.size() <= 500
+          && request.resource.data.linkUrl.matches('^https://.+$')
+          && request.resource.data.linkKind in [
+            'pdf',
+            'doc',
+            'slides',
+            'image',
+            'video',
+            'website',
+            'other'
+          ]
+          && request.resource.data.tags is list
+          && request.resource.data.tags.size() <= 5;
+      }
+
+      // PYQ-only fields: required on a PYQ, and absent on everything else.
+      function validExamFields(data) {
+        return data.type == 'pyq'
+          ? (data.examYear is int
+            && data.examYear >= 1990
+            && data.examYear <= 2100
+            && data.examType in ['midterm', 'endsem', 'quiz', 'other'])
+          : (!('examYear' in data) && !('examType' in data));
+      }
+
+      // One upvote per student. The score is always the size of the list, and
+      // only the caller's own UID may be added or removed.
+      function validUpvote(before, after) {
+        return after.score is int
+          && after.upvotedBy is list
+          && after.score == after.upvotedBy.size()
+          && before.upvotedBy.removeAll([myUid()])
+            == after.upvotedBy.removeAll([myUid()]);
+      }
+
+      // A first rating adds its value and one to the count. Changing a rating
+      // adds only the difference and leaves the count alone. getAfter() proves
+      // the rating document was written in the same batch.
+      function validRating(before) {
+        return request.resource.data.ratingSum is int
+          && request.resource.data.ratingCount is int
+          && (
+            (!exists(/databases/$(database)/documents/resources/$(resourceId)/ratings/$(myUid()))
+              && getAfter(/databases/$(database)/documents/resources/$(resourceId)/ratings/$(myUid())).data.value is int
+              && request.resource.data.ratingSum
+                == before.ratingSum + getAfter(/databases/$(database)/documents/resources/$(resourceId)/ratings/$(myUid())).data.value
+              && request.resource.data.ratingCount == before.ratingCount + 1)
+            || (exists(/databases/$(database)/documents/resources/$(resourceId)/ratings/$(myUid()))
+              && get(/databases/$(database)/documents/resources/$(resourceId)/ratings/$(myUid())).data.value is int
+              && getAfter(/databases/$(database)/documents/resources/$(resourceId)/ratings/$(myUid())).data.value is int
+              && request.resource.data.ratingSum == before.ratingSum
+                + getAfter(/databases/$(database)/documents/resources/$(resourceId)/ratings/$(myUid())).data.value
+                - get(/databases/$(database)/documents/resources/$(resourceId)/ratings/$(myUid())).data.value
+              && request.resource.data.ratingCount == before.ratingCount)
+          );
+      }
+
+      // A bookmark adds or removes exactly one count, paired with the owner's
+      // bookmark document. The increment also proves the batch wrote that document.
+      function validBookmarkCount(before) {
+        return request.resource.data.bookmarkCount is int
+          && (
+            (request.resource.data.bookmarkCount == before.bookmarkCount + 1
+              && !exists(/databases/$(database)/documents/users/$(myUid())/bookmarks/$(resourceId))
+              && getAfter(/databases/$(database)/documents/users/$(myUid())/bookmarks/$(resourceId)).data.resourceId == resourceId)
+            || (request.resource.data.bookmarkCount == before.bookmarkCount - 1
+              && before.bookmarkCount > 0
+              && exists(/databases/$(database)/documents/users/$(myUid())/bookmarks/$(resourceId)))
+          );
+      }
+
+      allow read: if isSignedIn() && isSameCollege(resource.data.collegeId);
+
+      allow create: if isSignedIn()
+        && request.resource.data.collegeId == myCollegeId()
+        && request.resource.data.authorId == myUid()
+        && request.resource.data.authorName == myProfile().name
+        && request.resource.data.type in ['note', 'pyq', 'resource']
+        && request.resource.data.upvotedBy == []
+        && request.resource.data.score == 0
+        && request.resource.data.ratingSum == 0
+        && request.resource.data.ratingCount == 0
+        && request.resource.data.bookmarkCount == 0
+        && request.resource.data.reportCount == 0
+        && request.resource.data.createdAt == request.time
+        && validFields()
+        && validExamFields(request.resource.data);
+
+      allow update: if isSignedIn() && isSameCollege(resource.data.collegeId) && (
+        // The author edits only the text and link fields. Author, college, type,
+        // and every counter stay out of reach.
+        (isOwner(resource.data.authorId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'title',
+            'description',
+            'subject',
+            'department',
+            'semester',
+            'linkUrl',
+            'linkKind',
+            'tags',
+            'examYear',
+            'examType'
+          ])
+          && validFields()
+          && validExamFields(request.resource.data))
+        ||
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'upvotedBy',
+          'score'
+        ]) && validUpvote(resource.data, request.resource.data))
+        ||
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'ratingSum',
+          'ratingCount'
+        ]) && validRating(resource.data))
+        ||
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'bookmarkCount'
+        ]) && validBookmarkCount(resource.data))
+        ||
+        // A report bumps the count by exactly one. The report itself goes to
+        // /reports, where only the college's safety staff can read it.
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'reportCount'
+        ]) && request.resource.data.reportCount == resource.data.reportCount + 1)
+      );
+
+      allow delete: if isSignedIn() && isOwner(resource.data.authorId);
+
+      // One rating per student: the document ID is the rater's UID.
+      match /ratings/{uid} {
+        function parentCollegeId() {
+          return get(/databases/$(database)/documents/resources/$(resourceId)).data.collegeId;
+        }
+
+        // Ratings are private to their author; the resource shows the average.
+        allow read: if isSignedIn() && uid == myUid();
+
+        allow create: if isSignedIn()
+          && uid == myUid()
+          && isSameCollege(parentCollegeId())
+          && request.resource.data.value is int
+          && request.resource.data.value >= 1
+          && request.resource.data.value <= 5
+          && request.resource.data.createdAt == request.time;
+
+        // Changing a rating rewrites the value; the timestamp stays the same so
+        // the counters rule can match one rating to one change.
+        allow update: if isSignedIn()
+          && uid == myUid()
+          && request.resource.data.value is int
+          && request.resource.data.value >= 1
+          && request.resource.data.value <= 5
+          && request.resource.data.createdAt == resource.data.createdAt;
+
+        allow delete: if false;
+      }
+    }
+
+    // Doubt solving: one question and its answers, scoped to the asker's college.
+    // Any verified student asks and answers; only the asker accepts an answer.
+    match /doubts/{doubtId} {
+      function validLink(value) {
+        return value is string
+          && value.size() <= 500
+          && value.matches('^https://.+$');
+      }
+
+      // Optional image links. Each index is read only when the list is long
+      // enough, so an empty list never reads past its end.
+      function validImages(list, max) {
+        return list is list
+          && list.size() <= max
+          && (list.size() > 0 ? validLink(list[0]) : true)
+          && (list.size() > 1 ? validLink(list[1]) : true)
+          && (list.size() > 2 ? validLink(list[2]) : true);
+      }
+
+      // One upvote per student; the score is always the size of the list and only
+      // the caller's own UID may change.
+      function validUpvote(before, after) {
+        return after.score is int
+          && after.upvotedBy is list
+          && after.score == after.upvotedBy.size()
+          && before.upvotedBy.removeAll([myUid()])
+            == after.upvotedBy.removeAll([myUid()]);
+      }
+
+      function answerBefore(id) {
+        return get(/databases/$(database)/documents/doubts/$(doubtId)/answers/$(id)).data;
+      }
+
+      function answerAfter(id) {
+        return getAfter(/databases/$(database)/documents/doubts/$(doubtId)/answers/$(id)).data;
+      }
+
+      allow read: if isSignedIn() && isSameCollege(resource.data.collegeId);
+
+      allow create: if isSignedIn()
+        && request.resource.data.collegeId == myCollegeId()
+        && request.resource.data.authorId == myUid()
+        && request.resource.data.authorName == myProfile().name
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 120
+        && request.resource.data.body is string
+        && request.resource.data.body.size() > 0
+        && request.resource.data.body.size() <= 1500
+        && request.resource.data.subject is string
+        && request.resource.data.subject.size() > 0
+        && request.resource.data.subject.size() <= 60
+        && request.resource.data.department is string
+        && request.resource.data.department.size() <= 60
+        && request.resource.data.semester is int
+        && request.resource.data.semester >= 1
+        && request.resource.data.semester <= 8
+        && validImages(request.resource.data.imageUrls, 3)
+        && request.resource.data.status == 'open'
+        && !('acceptedAnswerId' in request.resource.data)
+        && request.resource.data.answerCount == 0
+        && request.resource.data.upvotedBy == []
+        && request.resource.data.score == 0
+        && request.resource.data.reportCount == 0
+        && request.resource.data.createdAt == request.time;
+
+      allow update: if isSignedIn() && isSameCollege(resource.data.collegeId) && (
+        // Upvotes, like board votes.
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'upvotedBy',
+          'score'
+        ]) && validUpvote(resource.data, request.resource.data))
+        ||
+        // The asker accepts one answer: the doubt becomes solved, the chosen
+        // answer is accepted in the same batch, and any previous accepted answer
+        // is cleared. Accepting your own answer is refused.
+        (isOwner(resource.data.authorId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status',
+            'acceptedAnswerId'
+          ])
+          && request.resource.data.status == 'solved'
+          && request.resource.data.acceptedAnswerId is string
+          && exists(/databases/$(database)/documents/doubts/$(doubtId)/answers/$(request.resource.data.acceptedAnswerId))
+          && answerBefore(request.resource.data.acceptedAnswerId).authorId != resource.data.authorId
+          && answerAfter(request.resource.data.acceptedAnswerId).accepted == true
+          && (resource.data.get('acceptedAnswerId', null) == null
+            || resource.data.get('acceptedAnswerId', null) == request.resource.data.acceptedAnswerId
+            || answerAfter(resource.data.acceptedAnswerId).accepted == false))
+        ||
+        // Adding or deleting an answer moves the count by exactly one.
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answerCount'])
+          && (request.resource.data.answerCount == resource.data.answerCount + 1
+            || (request.resource.data.answerCount == resource.data.answerCount - 1
+              && resource.data.answerCount > 0)))
+        ||
+        // A report bumps the count by one; reviews happen in /reports.
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reportCount'])
+          && request.resource.data.reportCount == resource.data.reportCount + 1)
+      );
+
+      allow delete: if isSignedIn() && isOwner(resource.data.authorId);
+
+      // Answers under one doubt.
+      match /answers/{answerId} {
+        function parentDoubt() {
+          return get(/databases/$(database)/documents/doubts/$(doubtId)).data;
+        }
+
+        allow read: if isSignedIn() && isSameCollege(parentDoubt().collegeId);
+
+        allow create: if isSignedIn()
+          && isSameCollege(parentDoubt().collegeId)
+          && request.resource.data.authorId == myUid()
+          && request.resource.data.authorName == myProfile().name
+          && request.resource.data.body is string
+          && request.resource.data.body.size() > 0
+          && request.resource.data.body.size() <= 1500
+          && validImages(request.resource.data.imageUrls, 2)
+          && request.resource.data.upvotedBy == []
+          && request.resource.data.score == 0
+          && request.resource.data.accepted == false
+          && request.resource.data.createdAt == request.time;
+
+        allow update: if isSignedIn() && isSameCollege(parentDoubt().collegeId) && (
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'upvotedBy',
+            'score'
+          ]) && validUpvote(resource.data, request.resource.data))
+          ||
+          // Only the asker toggles accepted, and only together with the doubt's
+          // status and acceptedAnswerId write. The answer's author cannot accept
+          // their own answer.
+          (isOwner(parentDoubt().authorId)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accepted'])
+            && request.resource.data.accepted is bool
+            && resource.data.authorId != parentDoubt().authorId
+            && (request.resource.data.accepted == false
+              || getAfter(/databases/$(database)/documents/doubts/$(doubtId)).data.acceptedAnswerId == answerId))
+        );
+
+        // An accepted answer stays, so the doubt's solved state keeps its proof.
+        allow delete: if isSignedIn()
+          && isOwner(resource.data.authorId)
+          && resource.data.accepted == false;
+      }
+    }
+
+    // Peer tutoring: one profile per student, requests between two students, and
+    // one review per completed request.
+    match /tutors/{tutorUid} {
+      allow read: if isSignedIn() && isSameCollege(resource.data.collegeId);
+
+      allow create: if isSignedIn()
+        && tutorUid == myUid()
+        && request.resource.data.collegeId == myCollegeId()
+        && request.resource.data.name == myProfile().name
+        && request.resource.data.username == myProfile().username
+        && request.resource.data.subjects is list
+        && request.resource.data.subjects.size() <= 8
+        && request.resource.data.bio is string
+        && request.resource.data.bio.size() <= 300
+        && request.resource.data.availability is string
+        && request.resource.data.availability.size() <= 200
+        && request.resource.data.mode in ['online', 'in_person', 'both']
+        && request.resource.data.active is bool
+        && request.resource.data.sessionsCompleted == 0
+        && request.resource.data.ratingSum == 0
+        && request.resource.data.ratingCount == 0
+        && request.resource.data.createdAt == request.time;
+
+      allow update: if isSignedIn() && isSameCollege(resource.data.collegeId) && (
+        // The owner edits the profile and flips active.
+        (isOwner(tutorUid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'subjects',
+            'bio',
+            'availability',
+            'mode',
+            'active'
+          ])
+          && request.resource.data.subjects is list
+          && request.resource.data.subjects.size() <= 8
+          && request.resource.data.bio is string
+          && request.resource.data.bio.size() <= 300
+          && request.resource.data.availability is string
+          && request.resource.data.availability.size() <= 200
+          && request.resource.data.mode in ['online', 'in_person', 'both']
+          && request.resource.data.active is bool)
+        ||
+        // Completed sessions only go up, and only the tutor records one.
+        (isOwner(tutorUid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sessionsCompleted'])
+          && request.resource.data.sessionsCompleted == resource.data.sessionsCompleted + 1)
+        ||
+        // A review adds one rating worth 1 to 5. Rules cannot see which review
+        // document was written in the batch, so the value is bounded instead.
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'ratingSum',
+          'ratingCount'
+        ])
+          && request.resource.data.ratingCount == resource.data.ratingCount + 1
+          && request.resource.data.ratingSum >= resource.data.ratingSum + 1
+          && request.resource.data.ratingSum <= resource.data.ratingSum + 5)
+      );
+
+      allow delete: if isSignedIn() && isOwner(tutorUid);
+    }
+
+    // Session requests. Each side may only make its own moves.
+    match /tutorRequests/{requestId} {
+      function tutorData(id) {
+        return get(/databases/$(database)/documents/tutors/$(id)).data;
+      }
+
+      allow read: if isSignedIn()
+        && (resource.data.studentId == myUid() || resource.data.tutorId == myUid());
+
+      allow create: if isSignedIn()
+        // Asking for tutoring is a student action; alumni cannot ask.
+        && myProfile().role == 'student'
+        && request.resource.data.studentId == myUid()
+        && request.resource.data.collegeId == myCollegeId()
+        && request.resource.data.tutorId != myUid()
+        && exists(/databases/$(database)/documents/tutors/$(request.resource.data.tutorId))
+        && tutorData(request.resource.data.tutorId).collegeId == request.resource.data.collegeId
+        && request.resource.data.studentName == myProfile().name
+        && request.resource.data.tutorName == tutorData(request.resource.data.tutorId).name
+        && request.resource.data.subject is string
+        && request.resource.data.subject.size() > 0
+        && request.resource.data.subject.size() <= 60
+        && request.resource.data.message is string
+        && request.resource.data.message.size() <= 300
+        && request.resource.data.preferredTime is string
+        && request.resource.data.preferredTime.size() <= 100
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      // pending -> accepted/declined by the tutor; accepted -> completed by the
+      // tutor; pending/accepted -> cancelled by the student. Nothing else moves.
+      allow update: if isSignedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status',
+          'updatedAt'
+        ])
+        && request.resource.data.updatedAt == request.time
+        && (
+          (resource.data.status == 'pending'
+            && request.resource.data.status in ['accepted', 'declined']
+            && resource.data.tutorId == myUid())
+          || (resource.data.status == 'accepted'
+            && request.resource.data.status == 'completed'
+            && resource.data.tutorId == myUid())
+          || (resource.data.status in ['pending', 'accepted']
+            && request.resource.data.status == 'cancelled'
+            && resource.data.studentId == myUid())
+        );
+
+      allow delete: if false;
+    }
+
+    // One review per completed request; the document ID is the request ID.
+    match /tutorReviews/{requestId} {
+      function requestData() {
+        return get(/databases/$(database)/documents/tutorRequests/$(requestId)).data;
+      }
+
+      allow read: if isSignedIn()
+        && (requestData().studentId == myUid() || requestData().tutorId == myUid());
+
+      allow create: if isSignedIn()
+        && requestData().status == 'completed'
+        && requestData().studentId == myUid()
+        && request.resource.data.studentId == myUid()
+        && request.resource.data.tutorId == requestData().tutorId
+        && request.resource.data.value is int
+        && request.resource.data.value >= 1
+        && request.resource.data.value <= 5
+        && request.resource.data.comment is string
+        && request.resource.data.comment.size() <= 200
+        && request.resource.data.createdAt == request.time;
+
+      allow update, delete: if false;
+    }
+
+    // Marketplace listings, visible to the listing's college only. The app
+    // connects students; it never handles payment or delivery.
+    match /listings/{listingId} {
+      function validLink(value) {
+        return value is string
+          && value.size() <= 500
+          && value.matches('^https://.+$');
+      }
+
+      // Optional image links, at most four. Each index is read only when the list
+      // is long enough.
+      function validImages(list) {
+        return list is list
+          && list.size() <= 4
+          && (list.size() > 0 ? validLink(list[0]) : true)
+          && (list.size() > 1 ? validLink(list[1]) : true)
+          && (list.size() > 2 ? validLink(list[2]) : true)
+          && (list.size() > 3 ? validLink(list[3]) : true);
+      }
+
+      // Sell needs a price above zero; Free and Exchange must store zero.
+      function validPrice(data) {
+        return data.price is number
+          && data.price >= 0
+          && (data.dealType == 'sell' ? data.price > 0 : data.price == 0);
+      }
+
+      function validFields(data) {
+        return data.title is string
+          && data.title.size() > 0
+          && data.title.size() <= 100
+          && data.description is string
+          && data.description.size() <= 1000
+          && data.category in ['books', 'furniture', 'electronics', 'clothing', 'stationery', 'other']
+          && data.dealType in ['sell', 'free', 'exchange']
+          && data.condition in ['new', 'like_new', 'good', 'fair']
+          && data.pickupLocation is string
+          && data.pickupLocation.size() <= 100
+          && validImages(data.imageUrls)
+          && validPrice(data);
+      }
+
+      allow read: if isSignedIn() && isSameCollege(resource.data.collegeId);
+
+      allow create: if isSignedIn()
+        && request.resource.data.collegeId == myCollegeId()
+        && request.resource.data.sellerId == myUid()
+        && request.resource.data.sellerName == myProfile().name
+        && request.resource.data.sellerUsername == myProfile().username
+        && validFields(request.resource.data)
+        && request.resource.data.status == 'available'
+        && !('buyerId' in request.resource.data)
+        && request.resource.data.wishlistCount == 0
+        && request.resource.data.reportCount == 0
+        && request.resource.data.createdAt == request.time
+        // 60 days, with a one-day tolerance for the device clock.
+        && request.resource.data.expiresAt > request.time + duration.value(59, 'd')
+        && request.resource.data.expiresAt <= request.time + duration.value(61, 'd');
+
+      allow update: if isSignedIn() && isSameCollege(resource.data.collegeId) && (
+        // The seller edits the item's details, and the price rules apply again.
+        (isOwner(resource.data.sellerId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'title',
+            'description',
+            'category',
+            'dealType',
+            'price',
+            'condition',
+            'imageUrls',
+            'pickupLocation'
+          ])
+          && validFields(request.resource.data))
+        ||
+        // The seller moves the status and may name the buyer only when sold.
+        // The named buyer must be a real student in the same college.
+        (isOwner(resource.data.sellerId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status',
+            'buyerId'
+          ])
+          && request.resource.data.status in ['available', 'reserved', 'sold']
+          && (!('buyerId' in request.resource.data)
+            || request.resource.data.buyerId == null
+            || (request.resource.data.status == 'sold'
+              && request.resource.data.buyerId is string
+              && request.resource.data.buyerId != resource.data.sellerId
+              && exists(/databases/$(database)/documents/users/$(request.resource.data.buyerId))
+              && get(/databases/$(database)/documents/users/$(request.resource.data.buyerId)).data.collegeId == resource.data.collegeId)))
+        ||
+        // The seller extends the expiry, never shortens it.
+        (isOwner(resource.data.sellerId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['expiresAt'])
+          && request.resource.data.expiresAt > resource.data.expiresAt
+          && request.resource.data.expiresAt <= request.time + duration.value(61, 'd'))
+        ||
+        // A wishlist add or remove moves the count by exactly one.
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['wishlistCount'])
+          && (request.resource.data.wishlistCount == resource.data.wishlistCount + 1
+            || (request.resource.data.wishlistCount == resource.data.wishlistCount - 1
+              && resource.data.wishlistCount > 0)))
+        ||
+        // A report bumps the count by one; /reports holds the actual reports.
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reportCount'])
+          && request.resource.data.reportCount == resource.data.reportCount + 1)
+      );
+
+      allow delete: if isSignedIn() && isOwner(resource.data.sellerId);
+    }
+
+    // A seller's marketplace rating. Created empty with the first listing so a
+    // review only ever updates an existing document.
+    match /sellerStats/{sellerId} {
+      allow read: if isSignedIn() && isSameCollege(resource.data.collegeId);
+
+      allow create: if isSignedIn()
+        && sellerId == myUid()
+        && request.resource.data.collegeId == myCollegeId()
+        && request.resource.data.ratingSum == 0
+        && request.resource.data.ratingCount == 0;
+
+      // A review adds one rating worth 1 to 5. Rules cannot see which review
+      // document was written in the batch (the ID is built by the client), so the
+      // value is bounded instead of tied to a document.
+      allow update: if isSignedIn()
+        && isSameCollege(resource.data.collegeId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'ratingSum',
+          'ratingCount'
+        ])
+        && request.resource.data.ratingCount == resource.data.ratingCount + 1
+        && request.resource.data.ratingSum >= resource.data.ratingSum + 1
+        && request.resource.data.ratingSum <= resource.data.ratingSum + 5;
+
+      allow delete: if false;
+    }
+
+    // One review per sold listing and buyer. The document ID is
+    // {listingId}_{buyerId}; only the buyer named on the sold listing may write.
+    match /sellerReviews/{reviewId} {
+      function listingData() {
+        return get(/databases/$(database)/documents/listings/$(request.resource.data.listingId)).data;
+      }
+
+      allow read: if isSignedIn()
+        && (resource.data.buyerId == myUid() || resource.data.sellerId == myUid());
+
+      allow create: if isSignedIn()
+        && request.resource.data.buyerId == myUid()
+        && request.resource.data.listingId is string
+        && exists(/databases/$(database)/documents/listings/$(request.resource.data.listingId))
+        && listingData().status == 'sold'
+        && listingData().buyerId == myUid()
+        && listingData().sellerId != myUid()
+        && request.resource.data.sellerId == listingData().sellerId
+        && request.resource.data.value is int
+        && request.resource.data.value >= 1
+        && request.resource.data.value <= 5
+        && request.resource.data.comment is string
+        && request.resource.data.comment.size() <= 200
+        && request.resource.data.createdAt == request.time;
+
+      allow update, delete: if false;
+    }
+
     // Feed posts. The college feed is a bounded query on collegeId + createdAt,
     // so the read rule only needs to prove the caller belongs to that college.
     match /posts/{postId} {
@@ -595,11 +1582,145 @@ service cloud.firestore {
 
     // Reports are write-only from the app. Only the Firebase console (or a future
     // trusted moderator tool) can read them.
+    // Campus SOS. One document per student, keyed by the student's UID. The owner
+    // starts an alert and may cancel it; starting a fresh alert over a cancelled or
+    // resolved one rewrites every field. Security and admins in the same college
+    // move an alert along the fixed chain active -> acknowledged -> resolved. They
+    // cannot create, edit or delete an alert.
+    match /sosAlerts/{alertId} {
+      function validStart() {
+        return request.resource.data.collegeId == myCollegeId()
+          && request.resource.data.userId == myUid()
+          && request.resource.data.userName == myProfile().name
+          && request.resource.data.username == myProfile().username
+          && request.resource.data.phone is string
+          && request.resource.data.phone.size() <= 20
+          && request.resource.data.locationNote is string
+          && request.resource.data.locationNote.size() <= 200
+          && request.resource.data.status == 'active'
+          && request.resource.data.get('acknowledgedBy', null) == null
+          && request.resource.data.acknowledgedByName == ''
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time
+          && (!('latitude' in request.resource.data)
+            || (request.resource.data.latitude is number
+              && request.resource.data.latitude >= -90
+              && request.resource.data.latitude <= 90))
+          && (!('longitude' in request.resource.data)
+            || (request.resource.data.longitude is number
+              && request.resource.data.longitude >= -180
+              && request.resource.data.longitude <= 180));
+      }
+
+      // A missing document must be readable so a student can find out that they
+      // have no alert. Only the owner and the college's safety staff can read one.
+      allow read: if resource == null
+        || isOwner(resource.data.userId)
+        || isSecurityOrAdmin(resource.data.collegeId);
+
+      // SOS stays a student feature: alumni are not on campus in the same way.
+      allow create: if alertId == myUid()
+        && myProfile().role == 'student'
+        && validStart();
+
+      allow update: if (
+        // The owner cancels their live alert; nothing else changes.
+        isOwner(resource.data.userId)
+          && resource.data.status == 'active'
+          && request.resource.data.status == 'cancelled'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status',
+            'updatedAt'
+          ])
+          && request.resource.data.updatedAt == request.time
+      ) || (
+        // The owner starts a new alert over a finished one. Every field is
+        // rewritten, so the same shape checks run again.
+        isOwner(alertId)
+          && resource.data.status in ['cancelled', 'resolved']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'collegeId',
+            'userId',
+            'userName',
+            'username',
+            'phone',
+            'latitude',
+            'longitude',
+            'locationNote',
+            'status',
+            'acknowledgedBy',
+            'acknowledgedByName',
+            'createdAt',
+            'updatedAt'
+          ])
+          && validStart()
+      ) || (
+        // Security and admins acknowledge once, then resolve once. The target
+        // status decides which acknowledgement fields are allowed to change.
+        isSecurityOrAdmin(resource.data.collegeId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status',
+            'acknowledgedBy',
+            'acknowledgedByName',
+            'updatedAt'
+          ])
+          && request.resource.data.updatedAt == request.time
+          && (
+            (resource.data.status == 'active'
+              && request.resource.data.status == 'acknowledged'
+              && request.resource.data.acknowledgedBy == myUid()
+              && request.resource.data.acknowledgedByName == myProfile().name)
+            || (resource.data.status == 'acknowledged'
+              && request.resource.data.status == 'resolved'
+              && request.resource.data.acknowledgedBy == resource.data.acknowledgedBy
+              && request.resource.data.acknowledgedByName == resource.data.acknowledgedByName)
+          )
+      );
+
+      allow delete: if false;
+    }
+
+    // College-wide safety broadcasts. Everyone in the college reads them; only
+    // security and admins in that college write or delete one.
+    match /campusAlerts/{alertId} {
+      function validAlert() {
+        return request.resource.data.collegeId == myCollegeId()
+          && request.resource.data.authorId == myUid()
+          && request.resource.data.authorName == myProfile().name
+          && request.resource.data.authorBadge == (
+            'security' in myProfile().badges ? 'security' : 'admin'
+          )
+          && request.resource.data.title is string
+          && request.resource.data.title.size() > 0
+          && request.resource.data.title.size() <= 100
+          && request.resource.data.body is string
+          && request.resource.data.body.size() > 0
+          && request.resource.data.body.size() <= 500
+          && request.resource.data.severity in ['info', 'warning', 'urgent']
+          && request.resource.data.createdAt == request.time
+          && (!('expiresAt' in request.resource.data)
+            || request.resource.data.expiresAt is timestamp);
+      }
+
+      allow read: if isSignedIn() && isSameCollege(resource.data.collegeId);
+
+      allow create: if isSecurityOrAdmin(myCollegeId()) && validAlert();
+
+      allow delete: if isSecurityOrAdmin(resource.data.collegeId);
+
+      allow update: if false;
+    }
+
+    // Reports. New reports carry the reporter's college and an open status, so a
+    // college's safety staff can read and triage them. Reporters still cannot read
+    // a report back; reports written before this iteration have no collegeId and
+    // are not listed here.
     match /reports/{reportId} {
-      allow read: if false;
+      allow read: if isSecurityOrAdmin(resource.data.collegeId);
 
       allow create: if isSignedIn()
         && request.resource.data.reporterId == request.auth.uid
+        && request.resource.data.collegeId == myCollegeId()
         && request.resource.data.reportedUserId is string
         && request.resource.data.targetType in [
           'post',
@@ -607,7 +1728,14 @@ service cloud.firestore {
           'story',
           'user',
           'thread',
-          'board_comment'
+          'board_comment',
+          'event',
+          'resource',
+          'doubt',
+          'doubt_answer',
+          'listing',
+          'career_post',
+          'job_post'
         ]
         && request.resource.data.targetId is string
         && request.resource.data.reason in [
@@ -622,7 +1750,22 @@ service cloud.firestore {
         && request.resource.data.status == 'open'
         && request.resource.data.createdAt == request.time;
 
-      allow update, delete: if false;
+      // A moderator closes a report once and may leave a short note. The reporter
+      // cannot update or delete it, and nobody can reopen it from the app.
+      allow update: if isSecurityOrAdmin(resource.data.collegeId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status',
+          'resolutionNote',
+          'reviewedBy',
+          'reviewedAt'
+        ])
+        && request.resource.data.status in ['reviewed', 'dismissed']
+        && request.resource.data.resolutionNote is string
+        && request.resource.data.resolutionNote.size() <= 200
+        && request.resource.data.reviewedBy == myUid()
+        && request.resource.data.reviewedAt == request.time;
+
+      allow delete: if false;
     }
 
     // Direct chats and group chats. Membership is the whole access model: only the
@@ -658,6 +1801,15 @@ service cloud.firestore {
           || exists(/databases/$(database)/documents/follows/$(uid + '_' + myUid()));
       }
 
+      // "Followers only" is enforced here, where the target's private preferences
+      // document can be read server-side. A missing document means everyone.
+      function targetAllowsMessages(uid) {
+        return !exists(/databases/$(database)/documents/users/$(uid)/settings/preferences)
+          || get(/databases/$(database)/documents/users/$(uid)/settings/preferences)
+            .data.get('messagePrivacy', 'everyone') == 'everyone'
+          || followsEitherWay(uid);
+      }
+
       allow read: if isChatMember();
 
       // One-to-one chats. The document ID is deterministic, so a pair cannot end
@@ -671,6 +1823,8 @@ service cloud.firestore {
         // One extra read is affordable here (unlike a 50-member group), so a
         // direct chat cannot cross colleges even from a modified client.
         && get(/databases/$(database)/documents/users/$(directOtherUid())).data.collegeId == myCollegeId()
+        // The recipient's privacy choice can stop a message request before it exists.
+        && targetAllowsMessages(directOtherUid())
         && request.resource.data.createdBy == myUid()
         && request.resource.data.admins == []
         && request.resource.data.mutedBy == []
@@ -870,6 +2024,458 @@ service cloud.firestore {
         && request.resource.data.expireAt <= request.time + duration.value(25, 'h');
 
       allow update, delete: if false;
+    }
+
+    // Partner finder: study and project posts, visible to the post's college.
+    // A closed post keeps its requests and its history but takes no new ones.
+    match /partnerPosts/{postId} {
+      function validFields() {
+        return request.resource.data.kind in ['study', 'project']
+          && request.resource.data.title is string
+          && request.resource.data.title.size() > 0
+          && request.resource.data.title.size() <= 100
+          && request.resource.data.description is string
+          && request.resource.data.description.size() <= 500
+          && request.resource.data.subject is string
+          && request.resource.data.subject.size() > 0
+          && request.resource.data.subject.size() <= 60
+          && request.resource.data.skillsNeeded is list
+          && request.resource.data.skillsNeeded.size() <= 6
+          && request.resource.data.availability is string
+          && request.resource.data.availability.size() <= 100;
+      }
+
+      // Study posts have no team at all; a project post needs 2 to 8 students.
+      function validTeam(data) {
+        return data.kind == 'project'
+          ? (data.teamSize is int && data.teamSize >= 2 && data.teamSize <= 8)
+          : !('teamSize' in data);
+      }
+
+      // resource == null keeps a deleted or unknown post readable as "missing"
+      // instead of surfacing a permission error on its detail screen.
+      allow read: if isSignedIn()
+        && (resource == null || isSameCollege(resource.data.collegeId));
+
+      allow create: if isSignedIn()
+        && request.resource.data.collegeId == myCollegeId()
+        && request.resource.data.authorId == myUid()
+        && request.resource.data.authorName == myProfile().name
+        && request.resource.data.authorUsername == myProfile().username
+        && validFields()
+        && validTeam(request.resource.data)
+        && request.resource.data.status == 'open'
+        && request.resource.data.requestCount == 0
+        && request.resource.data.createdAt == request.time;
+
+      allow update: if isSignedIn() && isSameCollege(resource.data.collegeId) && (
+        // The author opens or closes their own post.
+        (isOwner(resource.data.authorId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+          && request.resource.data.status in ['open', 'closed'])
+        ||
+        // A new request bumps the counter by one. getAfter() proves the caller's
+        // own request was created under this post in the same batch.
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['requestCount'])
+          && request.resource.data.requestCount == resource.data.requestCount + 1
+          && resource.data.status == 'open'
+          && resource.data.authorId != myUid()
+          && getAfter(/databases/$(database)/documents/partnerPosts/$(postId)/requests/$(myUid())).data.uid == myUid())
+      );
+
+      allow delete: if isSignedIn() && isOwner(resource.data.authorId);
+
+      // One request per student: the document ID is the requester's UID.
+      match /requests/{uid} {
+        function parentPost() {
+          return get(/databases/$(database)/documents/partnerPosts/$(postId)).data;
+        }
+
+        // The requester and the post's author see a request; nobody else does.
+        // resource == null lets the app check whether its own request exists.
+        allow read: if isSignedIn()
+          && (resource == null
+            || uid == myUid()
+            || parentPost().authorId == myUid());
+
+        allow create: if isSignedIn()
+          && uid == myUid()
+          && request.resource.data.uid == myUid()
+          && request.resource.data.name == myProfile().name
+          && request.resource.data.username == myProfile().username
+          && isSameCollege(parentPost().collegeId)
+          && parentPost().status == 'open'
+          && parentPost().authorId != myUid()
+          && request.resource.data.message is string
+          && request.resource.data.message.size() <= 300
+          && request.resource.data.status == 'pending'
+          && request.resource.data.createdAt == request.time
+          // The request and the post's counter are written together.
+          && getAfter(/databases/$(database)/documents/partnerPosts/$(postId)).data.requestCount
+            == parentPost().requestCount + 1;
+
+        // Only the post author answers, and only a pending request once.
+        allow update: if isSignedIn()
+          && parentPost().authorId == myUid()
+          && uid != myUid()
+          && resource.data.status == 'pending'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+          && request.resource.data.status in ['accepted', 'declined'];
+
+        // A requester withdraws only while the request is pending. An accepted
+        // request stays as the evidence behind partner karma.
+        allow delete: if isSignedIn()
+          && uid == myUid()
+          && resource.data.status == 'pending';
+      }
+    }
+
+    // The karma ledger. An entry is written only by the student who caused it,
+    // for another student in the same college, with the fixed amount of its
+    // reason, and only when the receiver's karma grows by exactly that amount in
+    // the same commit. Entries are create-only, readable by the receiver (and by
+    // the actor, so the app can skip a repeat award), and never edited or
+    // deleted, so the history cannot be rewritten from the app.
+    match /karmaLedger/{entryId} {
+      function amountFor(reason) {
+        return reason == 'answer_accepted' ? 10
+          : (reason == 'doubt_answer_upvote' || reason == 'resource_upvote') ? 1
+          : reason == 'tutor_session_completed' ? 5
+          : (reason == 'partner_accepted' || reason == 'seller_review') ? 2
+          : 0;
+      }
+
+      function receiver() {
+        return get(/databases/$(database)/documents/users/$(request.resource.data.userId));
+      }
+
+      // Karma history is private to the student who earned it. The student who
+      // caused an award may also read that one entry, because the app checks it
+      // before writing to skip a repeat award. resource == null is the missing
+      // entry that makes a first award possible.
+      allow read: if isSignedIn()
+        && (resource == null
+          || resource.data.userId == myUid()
+          || resource.data.actorId == myUid());
+
+      allow create: if isSignedIn()
+        && request.resource.data.userId is string
+        && request.resource.data.userId != myUid()
+        && request.resource.data.actorId == myUid()
+        && request.resource.data.collegeId == myCollegeId()
+        && request.resource.data.reason in [
+          'answer_accepted',
+          'doubt_answer_upvote',
+          'resource_upvote',
+          'tutor_session_completed',
+          'partner_accepted',
+          'seller_review'
+        ]
+        && request.resource.data.delta == amountFor(request.resource.data.reason)
+        && request.resource.data.refType in [
+          'doubt_answer',
+          'resource',
+          'tutor_request',
+          'partner_post',
+          'listing'
+        ]
+        && request.resource.data.refId is string
+        && request.resource.data.refId.size() > 0
+        && request.resource.data.refId.size() <= 200
+        // reason_item_actor, so the same action can never pay twice.
+        && entryId == request.resource.data.reason + '_'
+          + request.resource.data.refId + '_' + request.resource.data.actorId
+        && request.resource.data.createdAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.resource.data.userId))
+        && receiver().data.collegeId == myCollegeId()
+        // The same commit must raise the receiver's karma by exactly the delta.
+        && getAfter(/databases/$(database)/documents/users/$(request.resource.data.userId)).data.karma
+          == receiver().data.karma + request.resource.data.delta;
+
+      allow update, delete: if false;
+    }
+
+    // The daily karma counter, written in the same batch as an award. The ID is
+    // {receiverId}_{yyyyMMdd}; rules cannot derive today's date, so they bound
+    // each step (one award, at most +10, total never above 30) instead of naming
+    // a particular award. A modified client can skip this document, so the cap is
+    // a guard rail for honest clients, not a hard limit; see docs/SETUP.md.
+    match /karmaDaily/{dailyId} {
+      allow read: if isSignedIn()
+        && (resource == null || isSameCollege(resource.data.collegeId));
+
+      allow create: if isSignedIn()
+        && request.resource.data.userId is string
+        && request.resource.data.userId != myUid()
+        && request.resource.data.collegeId == myCollegeId()
+        && request.resource.data.date is string
+        && request.resource.data.date.size() == 8
+        && dailyId == request.resource.data.userId + '_' + request.resource.data.date
+        && request.resource.data.count == 1
+        && request.resource.data.total is int
+        && request.resource.data.total >= 1
+        && request.resource.data.total <= 10
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isSameCollege(resource.data.collegeId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'count',
+          'total',
+          'updatedAt'
+        ])
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.date == resource.data.date
+        && request.resource.data.count == resource.data.count + 1
+        && request.resource.data.total is int
+        && request.resource.data.total > resource.data.total
+        && request.resource.data.total <= resource.data.total + 10
+        && request.resource.data.total <= 30
+        && request.resource.data.updatedAt == request.time;
+
+      allow delete: if false;
+    }
+
+    // Alumni profiles. Written only by the alumnus themselves, readable by their
+    // college. Name, username, department, and graduation year are copied from
+    // the student profile and cannot drift, because an update may only touch the
+    // editable fields below.
+    match /alumniProfiles/{uid} {
+      function validFields(data) {
+        return data.uid == uid
+          && data.collegeId == myCollegeId()
+          && data.name == myProfile().name
+          && data.username == myProfile().username
+          && data.company is string
+          && data.company.size() <= 80
+          && data.jobTitle is string
+          && data.jobTitle.size() <= 80
+          && data.industry is string
+          && data.industry.size() <= 60
+          && data.location is string
+          && data.location.size() <= 80
+          && data.expertise is list
+          && data.expertise.size() <= 8
+          && data.bio is string
+          && data.bio.size() <= 500
+          && data.linkedinUrl is string
+          && data.linkedinUrl.size() <= 200
+          && (data.linkedinUrl == ''
+            || data.linkedinUrl.matches('^https://.+$'))
+          && data.openToMentor is bool
+          && data.graduationYear is int
+          && data.graduationYear >= 1950
+          && data.graduationYear <= 2100
+          && data.department is string
+          && data.department.size() <= 60;
+      }
+
+      allow read: if isSignedIn() && isSameCollege(resource.data.collegeId);
+
+      allow create: if isSignedIn()
+        && uid == myUid()
+        && myProfile().role == 'alumni'
+        && validFields(request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      // Only the free-text fields and the mentorship flag can change. The links
+      // are re-checked so a saved profile cannot hold a cleartext URL.
+      allow update: if isSignedIn()
+        && uid == myUid()
+        && myProfile().role == 'alumni'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'company',
+          'jobTitle',
+          'industry',
+          'location',
+          'expertise',
+          'bio',
+          'linkedinUrl',
+          'openToMentor',
+          'updatedAt'
+        ])
+        && validFields(request.resource.data)
+        && request.resource.data.updatedAt == request.time;
+
+      // The owner can remove their own alumni profile when deleting the account.
+      allow delete: if isOwner(uid);
+    }
+
+    // Mentorship requests between one student and one alumnus. Both sides read
+    // the request; only the alumnus answers and completes it, and only the
+    // student cancels. The two-pending-request limit is a client check because
+    // rules cannot count documents.
+    match /mentorRequests/{requestId} {
+      function mentorData(id) {
+        return get(/databases/$(database)/documents/alumniProfiles/$(id)).data;
+      }
+
+      allow read: if isSignedIn()
+        && (resource.data.studentId == myUid() || resource.data.mentorId == myUid());
+
+      allow create: if isSignedIn()
+        && myProfile().role == 'student'
+        && request.resource.data.studentId == myUid()
+        && request.resource.data.collegeId == myCollegeId()
+        && request.resource.data.mentorId != myUid()
+        && exists(/databases/$(database)/documents/alumniProfiles/$(request.resource.data.mentorId))
+        && mentorData(request.resource.data.mentorId).collegeId == myCollegeId()
+        && mentorData(request.resource.data.mentorId).openToMentor == true
+        && request.resource.data.studentName == myProfile().name
+        && request.resource.data.mentorName == mentorData(request.resource.data.mentorId).name
+        && request.resource.data.topic is string
+        && request.resource.data.topic.size() > 0
+        && request.resource.data.topic.size() <= 100
+        && request.resource.data.message is string
+        && request.resource.data.message.size() <= 500
+        && request.resource.data.status == 'pending'
+        && request.resource.data.sessionNote == ''
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      // pending -> accepted/declined, or cancelled by the student. accepted ->
+      // completed by the alumnus, who may add one short session note. Nothing
+      // else moves and no other field changes.
+      allow update: if isSignedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status',
+          'sessionNote',
+          'updatedAt'
+        ])
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.sessionNote is string
+        && request.resource.data.sessionNote.size() <= 500
+        && (
+          (resource.data.status == 'pending'
+            && request.resource.data.status in ['accepted', 'declined']
+            && resource.data.mentorId == myUid()
+            && request.resource.data.sessionNote == resource.data.sessionNote)
+          || (resource.data.status == 'accepted'
+            && request.resource.data.status == 'completed'
+            && resource.data.mentorId == myUid())
+          || (resource.data.status in ['pending', 'accepted']
+            && request.resource.data.status == 'cancelled'
+            && resource.data.studentId == myUid()
+            && request.resource.data.sessionNote == resource.data.sessionNote)
+        );
+
+      allow delete: if false;
+    }
+
+    // Career notes written by alumni and read by their whole college. Upvotes use
+    // the same list-plus-score pattern as board votes, and the comment counter
+    // moves by one with each comment.
+    match /careerPosts/{postId} {
+      function validUpvote(before, after) {
+        return after.score is int
+          && after.upvotedBy is list
+          && after.score == after.upvotedBy.size()
+          && before.upvotedBy.removeAll([myUid()])
+            == after.upvotedBy.removeAll([myUid()]);
+      }
+
+      allow read: if isSignedIn() && isSameCollege(resource.data.collegeId);
+
+      allow create: if isSignedIn()
+        && myProfile().role == 'alumni'
+        && request.resource.data.collegeId == myCollegeId()
+        && request.resource.data.authorId == myUid()
+        && request.resource.data.authorName == myProfile().name
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 120
+        && request.resource.data.body is string
+        && request.resource.data.body.size() > 0
+        && request.resource.data.body.size() <= 2000
+        && request.resource.data.kind in ['advice', 'ama', 'story']
+        && request.resource.data.upvotedBy == []
+        && request.resource.data.score == 0
+        && request.resource.data.commentCount == 0
+        && request.resource.data.createdAt == request.time;
+
+      allow update: if isSignedIn() && isSameCollege(resource.data.collegeId) && (
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'upvotedBy',
+          'score'
+        ]) && validUpvote(resource.data, request.resource.data))
+        ||
+        // The comment writer moves the count by one in the same batch. Rules
+        // cannot see the comment document itself, so only the step is checked.
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['commentCount'])
+          && (request.resource.data.commentCount == resource.data.commentCount + 1
+            || (resource.data.commentCount > 0
+              && request.resource.data.commentCount == resource.data.commentCount - 1)))
+      );
+
+      allow delete: if isSignedIn() && isOwner(resource.data.authorId);
+
+      // Comments are flat and short; anyone in the college may write one.
+      match /comments/{commentId} {
+        function parentPost() {
+          return get(/databases/$(database)/documents/careerPosts/$(postId)).data;
+        }
+
+        allow read: if isSignedIn() && isSameCollege(parentPost().collegeId);
+
+        allow create: if isSignedIn()
+          && isSameCollege(parentPost().collegeId)
+          && request.resource.data.authorId == myUid()
+          && request.resource.data.authorName == myProfile().name
+          && request.resource.data.body is string
+          && request.resource.data.body.size() > 0
+          && request.resource.data.body.size() <= 500
+          && request.resource.data.createdAt == request.time;
+
+        allow update: if false;
+
+        allow delete: if isSignedIn() && isOwner(resource.data.authorId);
+      }
+    }
+
+    // Job and internship posts. Alumni, faculty, and admins post them for their
+    // college; the author closes or deletes one. Expiry is checked by the app,
+    // because a list rule cannot filter on request.time.
+    match /jobPosts/{postId} {
+      allow read: if isSignedIn() && isSameCollege(resource.data.collegeId);
+
+      allow create: if isSignedIn()
+        && myProfile().role in ['alumni', 'faculty', 'admin']
+        && request.resource.data.collegeId == myCollegeId()
+        && request.resource.data.authorId == myUid()
+        && request.resource.data.authorName == myProfile().name
+        && request.resource.data.authorRole == myProfile().role
+        && request.resource.data.company is string
+        && request.resource.data.company.size() > 0
+        && request.resource.data.company.size() <= 80
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 100
+        && request.resource.data.description is string
+        && request.resource.data.description.size() > 0
+        && request.resource.data.description.size() <= 1500
+        && request.resource.data.type in ['internship', 'full_time', 'referral']
+        && request.resource.data.location is string
+        && request.resource.data.location.size() <= 80
+        && request.resource.data.applyUrl is string
+        && request.resource.data.applyUrl.size() <= 200
+        && (request.resource.data.applyUrl == ''
+          || request.resource.data.applyUrl.matches('^https://.+$'))
+        && request.resource.data.contactNote is string
+        && request.resource.data.contactNote.size() <= 200
+        && request.resource.data.status == 'open'
+        && request.resource.data.createdAt == request.time
+        // 60 days, with a one-day tolerance for the device clock.
+        && request.resource.data.expiresAt > request.time + duration.value(59, 'd')
+        && request.resource.data.expiresAt <= request.time + duration.value(61, 'd');
+
+      // Closing is the only edit; the author writes it once.
+      allow update: if isSignedIn()
+        && isOwner(resource.data.authorId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status == 'closed';
+
+      allow delete: if isSignedIn() && isOwner(resource.data.authorId);
     }
 
     // Everything not listed above stays closed.
