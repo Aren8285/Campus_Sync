@@ -1,0 +1,174 @@
+<resources>
+    <string name="app_name">CampusSync</string>
+
+    <string name="common_cancel">Cancel</string>
+    <string name="common_save">Save</string>
+
+    <!-- Settings hub -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_account">Account</string>
+    <string name="settings_account_summary">Email, password, verification and account removal</string>
+    <string name="settings_privacy">Privacy</string>
+    <string name="settings_privacy_summary">Messages, profile visibility, typing and Ghost Mode</string>
+    <string name="settings_notifications">Notifications</string>
+    <string name="settings_notifications_summary">Categories, quiet hours and system settings</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_appearance_summary">Theme and text size</string>
+    <string name="settings_blocked">Blocked users</string>
+    <string name="settings_blocked_summary">Students you have blocked</string>
+    <string name="settings_saved">Saved items</string>
+    <string name="settings_saved_summary">Resource bookmarks and wishlist</string>
+    <string name="settings_data">Data and storage</string>
+    <string name="settings_data_summary">Export your data and clear the image cache</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_language_summary">English</string>
+    <string name="settings_help">Help and legal</string>
+    <string name="settings_help_summary">FAQ, bug report, terms and privacy</string>
+    <string name="settings_about">About</string>
+    <string name="settings_about_summary">Version and credits</string>
+
+    <!-- Account -->
+    <string name="settings_account_loading">Loading your account…</string>
+    <string name="settings_account_email">Email</string>
+    <string name="settings_account_college">College</string>
+    <string name="settings_account_email_note">Your college email is your identity. Changing it is not supported.</string>
+    <string name="settings_account_verified">Email verified</string>
+    <string name="settings_account_unverified">Email not verified yet</string>
+    <string name="settings_account_check_verification">Check verification</string>
+    <string name="settings_account_resend">Resend verification email</string>
+    <string name="settings_account_change_password">Change password</string>
+    <string name="settings_account_logout">Log out</string>
+    <string name="settings_account_danger">Danger zone</string>
+    <string name="settings_account_delete">Delete account</string>
+    <string name="settings_account_current">Current password</string>
+    <string name="settings_account_new">New password</string>
+    <string name="settings_account_confirm">Confirm new password</string>
+    <string name="settings_account_min_password">Use at least 8 characters.</string>
+    <string name="settings_account_update_password">Update password</string>
+
+    <!-- Delete account -->
+    <string name="settings_delete_title">Delete account</string>
+    <string name="settings_delete_warning">This permanently deletes your account. It cannot be undone.</string>
+    <string name="settings_delete_remaining">Your posts, comments, messages, listings and other content are not bulk-deleted. Your posts may remain under your name. Only your profile, settings, saved items, device tokens, profiles and username are removed.</string>
+    <string name="settings_delete_content">Also delete my posts, stories and listings</string>
+    <string name="settings_delete_content_note">Up to 100 of each. Comments and messages stay.</string>
+    <string name="settings_delete_confirm_label">Type DELETE to confirm</string>
+    <string name="settings_delete_password">Your password</string>
+    <string name="settings_delete_partial">Your account was deleted, but some old data could not be removed.</string>
+    <string name="settings_delete_done">Your account was deleted.</string>
+    <string name="settings_delete_deleting">Deleting…</string>
+    <string name="settings_delete_button">Delete my account</string>
+    <string name="settings_delete_step_devices">Removing device tokens…</string>
+    <string name="settings_delete_step_saved">Removing saved items…</string>
+    <string name="settings_delete_step_settings">Removing settings…</string>
+    <string name="settings_delete_step_tutor">Removing tutor profile…</string>
+    <string name="settings_delete_step_alumni">Removing alumni profile…</string>
+    <string name="settings_delete_step_social">Removing follow edges and blocks…</string>
+    <string name="settings_delete_step_username">Releasing username…</string>
+    <string name="settings_delete_step_content">Removing your posts, stories and listings…</string>
+    <string name="settings_delete_step_profile">Removing your profile…</string>
+    <string name="settings_delete_step_account">Deleting the sign-in account…</string>
+
+    <!-- Privacy -->
+    <string name="settings_privacy_loading">Loading your privacy settings…</string>
+    <string name="settings_privacy_messages">Who can message me</string>
+    <string name="settings_privacy_everyone">Everyone in my college</string>
+    <string name="settings_privacy_followers">Followers only</string>
+    <string name="settings_privacy_rules_note">“Followers only” is enforced by the database when a chat is created, not just by this screen.</string>
+    <string name="settings_privacy_profile">Show my profile to</string>
+    <string name="settings_privacy_college_only">My college only</string>
+    <string name="settings_privacy_college_note">This is the only option the database rules can enforce.</string>
+    <string name="settings_privacy_typing">Show online and typing status</string>
+    <string name="settings_privacy_typing_note">When off, you stop sending a typing indicator. Other students’ indicators still show. Campus Sync has no online-presence status.</string>
+    <string name="settings_privacy_ghost">Start new anonymous posts switched on</string>
+    <string name="settings_privacy_ghost_note">Sets the default for the “Post anonymously” switch in boards.</string>
+
+    <!-- Notifications -->
+    <string name="settings_notify_messages">Messages</string>
+    <string name="settings_notify_messages_note">New chat messages from your college.</string>
+    <string name="settings_notify_events">Event reminders</string>
+    <string name="settings_notify_events_note">Local reminders 24 hours and 1 hour before events you joined.</string>
+    <string name="settings_notify_campus">Campus alerts</string>
+    <string name="settings_notify_campus_note">Saved for the future alert sender. Today campus alerts appear in the app, not as notifications.</string>
+    <string name="settings_notify_sos">SOS alerts</string>
+    <string name="settings_notify_sos_note">For security and admins only. SOS is never silenced by quiet hours.</string>
+    <string name="settings_notify_mentorship">Mentorship and tutoring updates</string>
+    <string name="settings_notify_mentorship_note">Kept for a future notification sender; nothing is sent today.</string>
+    <string name="settings_quiet_hours">Quiet hours</string>
+    <string name="settings_quiet_hours_note">Silences non-urgent notifications in the window below.</string>
+    <string name="settings_quiet_start">Start %1$s</string>
+    <string name="settings_quiet_end">End %1$s</string>
+    <string name="settings_quiet_urgent">SOS and urgent campus alerts still come through during quiet hours.</string>
+    <string name="settings_notify_system">Open system notification settings</string>
+    <string name="settings_quiet_start_title">Quiet hours start</string>
+    <string name="settings_quiet_end_title">Quiet hours end</string>
+
+    <!-- Appearance -->
+    <string name="settings_appearance_theme">Theme</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_appearance_font">Text size</string>
+    <string name="settings_font_small">Small</string>
+    <string name="settings_font_default">Default</string>
+    <string name="settings_font_large">Large</string>
+    <string name="settings_appearance_note">Changes apply immediately. The palette stays black and white.</string>
+
+    <!-- Blocked / saved / language / about -->
+    <string name="settings_blocked_loading">Loading blocked students…</string>
+    <string name="settings_blocked_empty">You haven’t blocked anyone.</string>
+    <string name="settings_blocked_unblock">Unblock</string>
+    <string name="settings_saved_bookmarks">Resource bookmarks</string>
+    <string name="settings_saved_wishlist">Market wishlist</string>
+    <string name="settings_saved_loading">Loading saved items…</string>
+    <string name="settings_saved_empty">Nothing saved here yet.</string>
+    <string name="settings_language_english">English</string>
+    <string name="settings_language_note">English is the only language today. More languages are planned.</string>
+    <string name="settings_about_version">Version %1$s (%2$d)</string>
+    <string name="settings_about_tagline">Made for colleges.</string>
+
+    <!-- Data -->
+    <string name="settings_data_export_note">Creates a JSON file with your profile, settings and karma history, then opens the system share sheet.</string>
+    <string name="settings_data_export">Export my data</string>
+    <string name="settings_data_exporting">Building export…</string>
+    <string name="settings_data_share_title">Share Campus Sync data</string>
+    <string name="settings_data_cache_note">Clears images downloaded for profiles, posts and resources. They download again when needed.</string>
+    <string name="settings_data_clear_cache">Clear image cache</string>
+    <string name="settings_data_clearing">Clearing…</string>
+
+    <!-- Help and legal -->
+    <string name="settings_help_faq">Frequently asked questions</string>
+    <string name="settings_faq_1_q">Why can’t I change my college email?</string>
+    <string name="settings_faq_1_a">Your email is how you sign in and how your college is verified. Changing it is not supported.</string>
+    <string name="settings_faq_2_q">Who can see my profile?</string>
+    <string name="settings_faq_2_a">Students in your own college. Other colleges cannot read it.</string>
+    <string name="settings_faq_3_q">Can I undo a Ghost Mode post?</string>
+    <string name="settings_faq_3_a">You can delete your own anonymous post or comment. Moderators can reveal the author in serious reports.</string>
+    <string name="settings_faq_4_q">Why did my notifications stop?</string>
+    <string name="settings_faq_4_a">Check the toggles on this screen, quiet hours, and the system notification settings for the app.</string>
+    <string name="settings_report_bug">Report a bug</string>
+    <string name="settings_bug_subject">CampusSync bug report</string>
+    <string name="settings_bug_email">feedback@campussync.app</string>
+    <string name="settings_bug_body">Device: %1$s %2$s\nAndroid: %3$s\nApp: %4$s (%5$d)\n\nWhat happened:\n</string>
+    <string name="settings_terms">Terms of use</string>
+    <string name="settings_terms_summary">Placeholder terms</string>
+    <string name="settings_privacy_policy">Privacy policy</string>
+    <string name="settings_privacy_policy_summary">Placeholder privacy policy</string>
+    <string name="settings_legal_placeholder">PLACEHOLDER TEXT — replace before publishing.</string>
+
+    <string-array name="settings_terms_paragraphs">
+        <item>Placeholder terms for Campus Sync. Replace this text with reviewed terms before publishing the app.</item>
+        <item>Ghost Mode hides your name from other students, but it is not anonymous to the service. In a serious report, a board moderator can reveal the author of an anonymous thread or comment.</item>
+        <item>Campus SOS shares an alert with your college’s security staff while the app is open. It is not an emergency service and does not replace calling your local emergency number.</item>
+        <item>Links, notes, listings and other content are posted by students. They are user content and are not verified by Campus Sync.</item>
+        <item>Marketplace deals happen directly between students. Campus Sync is not a party to a sale, payment or exchange and is not responsible for marketplace deals.</item>
+    </string-array>
+
+    <string-array name="settings_privacy_paragraphs">
+        <item>Placeholder privacy policy for Campus Sync. Replace this text with a reviewed policy before publishing the app.</item>
+        <item>Your profile, posts, messages and settings are stored in Firebase and are visible according to the app’s access rules: your profile is visible to your college, chats to their members, and settings only to you.</item>
+        <item>Your notification and privacy choices are stored on this device and mirrored to your account so they can follow you to another device.</item>
+        <item>You can export your profile, settings and karma history from Data and storage, and you can delete your account from Account.</item>
+        <item>Some content may remain after account deletion, such as posts under your name, comments and messages. See the deletion screen for details.</item>
+    </string-array>
+</resources>
