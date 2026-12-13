@@ -23,6 +23,12 @@ google-services.json
 service-account*.json
 firebase-service-account*.json
 
+# Firebase CLI local state (created by deploy / emulators)
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+
 # IDE
 /.idea/
 /.kotlin/

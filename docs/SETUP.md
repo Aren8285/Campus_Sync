@@ -22,262 +22,26 @@ firebase login
 firebase deploy --only firestore --project YOUR_PROJECT_ID
 ```
 
-## Pending Firebase steps (Ghost Mode)
+## First-run setup
 
-The Ghost Mode feature is built into the app, but the Firebase project still needs
-these owner actions:
+Work through these once, in order. The numbered sections below explain the details.
 
-- [ ] **Republish `firestore.rules`** (step 6). The new rules add
-  `ghostIdentities`, `ghostAliases`, `ghostLimits`, `ghostReports`, and
-  `revealLogs` blocks.
-- [ ] **Create the `revealLogs` composite index** (step 7): `boardId` ascending,
-  `createdAt` descending.
-- [ ] **Do not create the new collections by hand.** The app creates
-  `ghostIdentities`, `ghostAliases`, `ghostLimits`, `ghostReports`, and
-  `revealLogs` automatically when they are first needed. They appear in the
-  console after the first anonymous post, report, or reveal.
-- [ ] **Keep at least one board moderator** in `moderatorIds` (step 4). Without a
-  moderator, nobody can read ghost identities, restore hidden items, or use
-  **Reveal author**.
-
-## Pending Firebase steps (Events Part 1)
-
-Notices, events, and event registrations are built into the app. The Firebase
-project still needs these owner actions:
-
-- [ ] **Republish `firestore.rules`** (step 6). The new rules add `notices` and
-  `events` blocks, the `registrations` subcollection block, and an `event` report
-  type.
-- [ ] **Create the new composite indexes** (step 7): the `notices` index, the four
-  `events` indexes, and the `registrations` collection-group index.
-- [ ] **Do not create `notices`, `events`, or `registrations` by hand.** The app
-  creates them the first time a notice is posted, an event is hosted, or a
-  student registers.
-- [ ] **Give notice writers a role or badge.** A student can post and pin notices
-  only with `role` set to `admin` or `faculty`, or with `student_council` in
-  `badges`. Both are console-only fields: open **Authentication → Users**, copy
-  the UID, then edit `/users/{uid}` in Firestore. Leave students at
-  `role: "student"` if they should not post.
-
-## Pending Firebase steps (Events Part 2)
-
-QR tickets, the host scanner, and local reminders are built into the app. The
-Firebase project still needs one owner action:
-
-- [ ] **Republish `firestore.rules`** (step 6). The registration block now requires
-  a 12-character `checkInCode` on create and only lets the event host update
-  `checkedIn`, `checkedInAt`, and `checkedInBy`.
-- [ ] **No new collections or indexes.** Tickets and check-in use the existing
-  `/events/{eventId}/registrations` documents. The host reads that list with a
-  single-field order, which Firestore indexes automatically.
-- [ ] **Re-register existing test registrations.** A registration created before
-  this update has no `checkInCode`, so its ticket screen asks the student to
-  unregister and register again. Nothing needs to be migrated in the console.
-
-Nothing needs console setup for the camera or for reminders: the camera permission
-is requested at runtime by the app, and the "Event reminders" notification channel
-is created on the first app start.
-
-## Pending Firebase steps (Learn Part 1)
-
-Notes, PYQs, and study resources are built into the app. The Firebase project
-still needs these owner actions:
-
-- [ ] **Republish `firestore.rules`** (step 6). The new rules add the `resources`
-  block, its `ratings` subcollection, a `bookmarks` subcollection under
-  `/users/{uid}`, and a `resource` report type.
-- [ ] **Create the new composite indexes** (step 7): the twelve `resources`
-  indexes listed there.
-- [ ] **Do not create `resources` by hand.** The app creates each resource, its
-  ratings, and each student's bookmarks the first time they are used. There is no
-  console data and no file storage: every item is a public link.
-- [ ] **Decide who may upload.** Any verified student can upload. If you want it
-  limited, that needs a role check in the rules, which is not part of Part 1.
-
-Only one filter works at a time on top of the segment and college: semester,
-subject, exam year, or exam type. That is a deliberate limit that keeps the index
-count low (see `docs/DATA_MODEL.md`).
-
-## Pending Firebase steps (Learn Part 2)
-
-Doubt solving and peer tutoring are built into the app. The Firebase project still
-needs these owner actions:
-
-- [ ] **Republish `firestore.rules`** (step 6). The new rules add `doubts` with its
-  `answers` subcollection, `tutors`, `tutorRequests`, `tutorReviews`, and the
-  `doubt` and `doubt_answer` report types.
-- [ ] **Create the new composite indexes** (step 7): the eighteen `doubts`,
-  `answers`, `tutors`, and `tutorRequests` indexes listed there.
-- [ ] **Do not create `doubts`, `tutors`, `tutorRequests`, or `tutorReviews` by
-  hand.** The app writes them the first time they are used. There is no console
-  data for either feature.
-- [ ] **Know the app-side limit.** A student can have at most three pending tutor
-  requests; that check lives in the app, because rules cannot count other
-  documents. A tutor review is only possible after a request is completed.
-
-Doubt filters combine the Open/Solved/All chips with at most one of semester or
-subject, sorted New or Top. The tutors list has a single subject filter. Both
-limits keep the index list short (see `docs/DATA_MODEL.md`).
-
-## Pending Firebase steps (Marketplace)
-
-The market is built into the app. The Firebase project still needs these owner
-actions:
-
-- [ ] **Republish `firestore.rules`** (step 6). The new rules add `listings`,
-  `sellerStats`, `sellerReviews`, the `users/{uid}/wishlist` subcollection, and the
-  `listing` report type.
-- [ ] **Create the new composite indexes** (step 7): the ten `listings` indexes
-  listed there.
-- [ ] **Do not create `listings`, `sellerStats`, `sellerReviews`, or `wishlist` by
-  hand.** The app writes them on first use; there is no console data for this
-  feature.
-- [ ] **Review reports by hand.** `listing` reports land in `/reports` and the app
-  has no moderation screen. Nobody and no job checks for scams, stolen photos, or
-  advance-payment requests.
-- [ ] **Know the app-side parts.** Expired listings and blocked sellers are filtered
-  in the app; the 3-pending-requests and wishlist/counter pairings cannot be fully
-  enforced by rules (see `docs/DATA_MODEL.md`).
-
-The browse list combines the status group with at most one of category, deal type,
-or condition, sorted New or Price low to high. Search replaces the filters. That
-limit keeps the index list short.
-
-## Pending Firebase steps (Collab + Karma)
-
-Study/project partner posts, skill discovery, and karma are built into the app.
-The Firebase project still needs these owner actions:
-
-- [ ] **Republish `firestore.rules`** (step 6). The new rules add `partnerPosts`
-  with its `requests` subcollection, `karmaLedger`, `karmaDaily`, and the
-  `users` branches that let karma grow by a fixed step and `flair` change.
-- [ ] **Create the new composite indexes** (step 7): the three `partnerPosts`
-  indexes, the `requests` collection-group index, the two `users` indexes, and the
-  `karmaLedger` index (seven in total).
-- [ ] **Do not create `partnerPosts`, `requests`, `karmaLedger`, or `karmaDaily` by
-  hand.** The app writes them the first time a post, request, or award happens.
-- [ ] **Re-save existing profiles once.** Skills are now stored lowercase so
-  **Discover students** can match `skills` with `array-contains`. Profiles saved
-  before this change keep their old casing (for example `Kotlin`) and are not
-  found until the student opens **Edit profile** and saves.
-- [ ] **Know what rules can and cannot enforce.** The ledger rule requires the
-  receiver's karma to grow by the exact delta in the same commit; the users rule
-  only bounds growth to +1/+2/+5/+10. Rules cannot name today's
-  `/karmaDaily/{uid}_{yyyyMMdd}` document, so the +30/day cap is enforced by the
-  app and bounded by the rules. Karma stays cosmetic; see the limitations in
-  `docs/DATA_MODEL.md`.
-
-Partner lists filter by one subject, sorted newest first, 10 per page. **Discover
-students** searches one skill and orders by name, 10 per page. Karma is only
-written through the ledger, and the leaderboard is a plain `karma desc` query in
-the student's college.
-
-## Pending Firebase steps (Safety and Trust)
-
-Campus SOS, campus alerts, badges, and the moderator console are built into the
-app. The Firebase project still needs these owner actions:
-
-- [ ] **Republish `firestore.rules`** (step 6). The new rules add `sosAlerts`,
-  `campusAlerts`, the `users` emergency-contact fields, and read/update access on
-  `reports` for security and admins.
-- [ ] **Create the new composite indexes** (step 7): the `sosAlerts` index, the two
-  `campusAlerts` indexes, and the `reports` index (four in total, sixty-five
-  overall).
-- [ ] **Do not create `sosAlerts`, `campusAlerts`, or `reports` by hand.** The app
-  writes SOS and campus alerts on first use, and reports are created by students.
-- [ ] **Grant badges and the admin role in the console.** Open **Firestore Database
-  → Data → `users`**, select the student's document, edit the `badges` array, and
-  add **Add array element** with one of the exact strings:
-  `verified_faculty`, `student_council`, `security`, or `class_rep`. For an admin,
-  change the `role` field from `student` to `admin` (the app never writes either
-  field). Ask the student to reopen the app so the profile reloads. Security and
-  admins then get the Moderation button, SOS alert access, and the campus alert
-  composer for their own college only.
-- [ ] **Add the campus security number (optional).** In **Firestore Database →
-  Data → `colleges`**, open each college document and add a string field
-  `securityPhone` (up to 20 characters, for example `+91 98765 43210`). The Safety
-  hub shows a **Call** button for it when present.
-- [ ] **Clear old test reports.** Reports written before this iteration have no
-  `collegeId`, so the Moderation screen cannot list them. Delete them in the
-  console, or review them there once and move on.
-- [ ] **Test SOS with the college security team before launch.** Use two accounts in
-  the same college: one student sends and cancels an alert, one security account
-  acknowledges and resolves it. Check the notification, the SOS history tab, and
-  the campus alert banner. Remember that security sees an alert only while the app
-  is open, and that Campus SOS must never be presented as a replacement for calling
-  112.
-- [ ] **Know what rules can and cannot enforce.** Alerts can be sent by any verified
-  account in the college, coordinates are client-supplied, and there is no daily
-  SOS limit. Badges and `role` are console-only, so console access is the
-  moderation trust root. See the limitations in `docs/DATA_MODEL.md`.
-
-## Pending Firebase steps (Alumni)
-
-Automatic alumni status, the alumni directory, mentorship, career posts, and the
-jobs board are built into the app. The Firebase project still needs these owner
-actions:
-
-- [ ] **Republish `firestore.rules`** (step 6). The new rules add
-  `alumniProfiles`, `mentorRequests`, `careerPosts` (with its `comments`),
-  `jobPosts`, the `graduationMonth` field, the one-way `student` → `alumni`
-  branch on `users`, `career_post` / `job_post` report targets, and a
-  `role == "student"` check on SOS, anonymous board posts, and tutor requests.
-- [ ] **Create the new composite indexes** (step 7): three on `alumniProfiles`,
-  two on `mentorRequests`, one on `careerPosts`, and two on `jobPosts` (eight in
-  total, seventy-three overall).
-- [ ] **Do not create the new collections by hand.** `alumniProfiles`,
-  `mentorRequests`, `careerPosts`, and `jobPosts` appear on first use.
-- [ ] **Check graduation data before it matters.** `graduationYear` and
-  `graduationMonth` come from the student at sign-up and in **Edit profile**; the
-  month defaults to May. The app converts a student to alumni the next time they
-  open it after that month, using the server date. If an account should not be
-  alumni yet, correct its `graduationYear` / `graduationMonth` in
-  **Firestore Database → Data → `users`** before that happens.
-- [ ] **Set roles in the console when needed.** The app can only change a user's
-  own role from `student` to `alumni`. To make someone faculty or an admin, open
-  their `users` document in the console and edit `role`. Alumni profiles unlock
-  only when `role` is exactly `alumni`.
-- [ ] **Test with two accounts in the same college.** One student asks an alumnus
-  for mentorship and the alumnus accepts, completes it, and adds a session note.
-  Also create a career post and a job, upvote and comment on the post, apply to the
-  job, close it as the author, and report one post to check the Moderation queue.
-- [ ] **Know what rules can and cannot enforce.** Rules prove the role, the
-  college, ownership, https links, and status transitions. They cannot run on a
-  schedule, count a student's pending mentorship requests, or verify a mentor or a
-  job. See the Alumni limitations in `docs/DATA_MODEL.md`.
-
-## Pending Firebase steps (Settings)
-
-The Settings hub, privacy choices, notification switches, delete-account flow and
-data export are built into the app. The Firebase project still needs these owner
-actions:
-
-- [ ] **Republish `firestore.rules`** (step 6). The new rules add the owner-only
-  `/users/{uid}/settings/preferences` document, let the owner delete their own
-  `/users/{uid}` document, let the owner delete their `alumniProfiles` entry, and
-  make direct-chat creation check the recipient's `messagePrivacy` value.
-- [ ] **Do not create the settings document by hand.** The app creates
-  `/users/{uid}/settings/preferences` the first time a student saves a privacy
-  choice or changes a notification switch. Students who never opened Settings have
-  no document, and rules treat that as "everyone can message me".
-- [ ] **No new composite indexes.** The Blocked users screen reads one
-  `blockerId` field and looks up those profiles by document ID, and the saved
-  items and export screens reuse existing queries. `firestore.indexes.json` is
-  unchanged.
-- [ ] **No console step for the system parts.** The share sheet uses a FileProvider
-  inside the app's cache, and the notification button opens Android's own app
-  notification page. Neither needs a Firebase setting.
-- [ ] **Test account deletion with a throwaway account.** Delete it from
-  **Settings → Account → Delete account**. Check that the Firebase Authentication
-  user is gone, `/users/{uid}` is gone, the username is free, and the device-token,
-  bookmark, wishlist and settings documents are gone. Posts, comments, messages,
-  and listings are not bulk-deleted unless the student turns on the optional
-  content switch, so some may remain under their name. That is expected.
-- [ ] **Know the enforcement boundary.** Rules prove ownership, enforce
-  "followers only" for direct chats, and refuse client changes to `role`, `badges`,
-  `collegeId`, and `karma`. They cannot enforce a notification switch or quiet
-  hours on a push that a server sends, and they cannot delete messages or comments
-  in bulk. See the limits in `docs/SECURITY.md`.
+- [ ] Enable **Email/Password** sign-in in Firebase Authentication.
+- [ ] Create the Firestore database in production mode on the Spark plan (no Cloud Functions or Storage).
+- [ ] Add every `colleges` document with `name`, `emailDomains`, optional `securityPhone`, and `createdAt`.
+- [ ] Create every `boards` document with `collegeId`, `name`, `description`, `moderatorIds`, and `createdAt`, keeping at least one moderator per board.
+- [ ] Add TTL policies for `stories.expiresAt` and `pushQueue.expireAt`.
+- [ ] Set console-only roles and badges: `admin` or `faculty` for notice and job writers, `security` for SOS staff, and `student_council` or `class_rep` where needed.
+- [ ] Correct `graduationYear` and `graduationMonth` for any account that should not become alumni yet.
+- [ ] Republish `firestore.rules`; this is the only rules step.
+- [ ] Create the 73 composite indexes from `firestore.indexes.json`, or let the app create them on first use.
+- [ ] Do not create any other collection by hand; the app creates users, settings, boards content, events, resources, doubts, tutors, listings, partner posts, karma, SOS and alert data, reports, alumni profiles, and jobs on first use.
+- [ ] Decide whether all verified students may upload resources (the current rules allow everyone).
+- [ ] Deploy the optional push relay from section 8 if you want chat notifications.
+- [ ] If upgrading an existing project, delete old reports without `collegeId` and re-register event tickets that lack a `checkInCode`.
+- [ ] Re-save existing profiles once so skills are stored lowercase and **Discover students** can find them.
+- [ ] Test with two same-college accounts: followers-only chat, an event ticket and check-in, SOS and campus alerts with security, mentorship, career and job posts, a marketplace report, and account deletion.
+- [ ] Review the known limits in `docs/SECURITY.md` and `docs/DATA_MODEL.md` before launch.
 
 ## 1. Turn on email/password sign-in
 
@@ -419,10 +183,25 @@ ones it never got to.
 
 ## 6. Publish the security rules
 
+The repository ships `firebase.json` and `.firebaserc`, so the CLI knows which
+files hold the rules and indexes and which project (`campussync-17f68`) to
+deploy to:
+
+```bash
+npx firebase-tools@latest login
+npx firebase-tools@latest deploy --only firestore:rules
+```
+
+Without the CLI:
+
 1. Open **Firestore Database → Rules**.
 2. Replace the editor contents with the contents of the project's
    `firestore.rules` file.
 3. Click **Publish**.
+
+The rules editor starts from a placeholder `allow read, write: if false` rule on a
+new database, so the published rules only match `firestore.rules` after this step
+runs; nothing is deployed to the project automatically.
 
 The board rules are included: students read boards for their college, write
 threads and comments, vote only on their own behalf, and moderators alone can
@@ -507,11 +286,17 @@ collab, karma, safety, and alumni queries need seventy-three composite indexes.
 You can either let the app create them on first use (Firebase logs a link in
 Logcat) or create them now.
 
-From the project root, with the Firebase CLI installed and logged in:
+From the project root:
 
 ```bash
-firebase deploy --only firestore:indexes --project YOUR_PROJECT_ID
+npx firebase-tools@latest deploy --only firestore:indexes --project YOUR_PROJECT_ID
 ```
+
+The 73 indexes are created in the background. **Firestore Database → Indexes →
+Composite** lists each one as *Building* and then *Enabled*. Until this command
+runs, that tab is empty: indexes are never created by adding the app config, and
+the app only logs a console link to one missing index at a time when a query
+fails on a device.
 
 Or create them by hand in **Firestore Database → Indexes → Composite**:
 
