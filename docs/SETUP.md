@@ -184,7 +184,7 @@ ones it never got to.
 ## 6. Publish the security rules
 
 The repository ships `firebase.json` and `.firebaserc`, so the CLI knows which
-files hold the rules and indexes and which project (`campussync-17f68`) to
+files hold the rules and indexes and which project (`campus-sync-rapid`) to
 deploy to:
 
 ```bash
