@@ -7,7 +7,8 @@ The project runs on the Firebase **Spark** plan:
 - Cloud Functions are not available, so no Firestore trigger can send a push.
 - An Android app cannot send FCM messages itself: the FCM HTTP v1 API needs a
   service-account credential, and a credential shipped in an APK is public.
-- Firebase Storage is not used either. Chat images are external `https://` links.
+- Firebase Storage is not used either. A chat image is a compressed JPEG inside
+  the message document, or an external `https://` link.
 
 The client can **receive** pushes, but something outside the app has to send them.
 

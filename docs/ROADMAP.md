@@ -176,7 +176,8 @@ ticked and add new work here instead of leaving TODOs in code.
 - [x] Unread dots and per-chat mute
 - [x] Group chats: create, rename, add/remove members, leave, and admin roles
 - [x] Read receipts and typing indicators
-- [x] Image sharing through external `https://` links
+- [x] Image sharing through external `https://` links or a photo chosen with the
+      system picker
 - [x] Message requests for students you do not follow, with accept and decline
 - [x] Follow graph (`/follows`) as the known-contact signal for messaging
 - [x] FCM registration, notification channel, and notification tap that opens the chat
@@ -315,7 +316,8 @@ ticked and add new work here instead of leaving TODOs in code.
 - [x] Verified-email requirement in rules, plus an ID-token refresh after verification
 - [x] College email-domain check when a profile is created
 - [x] Follow graph readable only by the students on each edge
-- [x] `https://`-only media in rules, repositories, and the image loader
+- [x] Media limits in rules, repositories, and the image loader: `https://` links
+      or a capped JPEG data value
 - [x] Push jobs bound to the sender's real message; relay copies notification text
       from the message instead of the queue
 - [x] Backups and device transfer disabled; lock-screen notification text hidden
@@ -337,7 +339,9 @@ ticked and add new work here instead of leaving TODOs in code.
 
 - [ ] Profile photos in feed, comment, chat, and board rows. The profile screens
       use `avatarUrl`; rows would need denormalized avatar links.
-- [ ] Image uploads for posts and stories. Until then they accept public image
-      links, which the product constraints allow.
+- [x] Photos from the system picker in posts, stories, chat, events, Learn,
+      market, and profiles, stored as compressed JPEG data inside the document.
+      Original-resolution media would need object storage, which the product
+      constraints do not allow.
 - [ ] Scheduled cleanup for old data. Stories already use a Firestore TTL policy;
       other clean-up work would need an approved server option.

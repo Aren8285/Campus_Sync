@@ -123,7 +123,7 @@ A feed post. The feed query is
 | `authorUsername` | string | Copied from the author's profile. |
 | `collegeId` | string | Author's college; the feed is scoped to it. |
 | `text` | string | Up to 1000 characters. May be empty when images exist. |
-| `imageUrls` | array of strings | Up to 4 public image links. Files are never uploaded. |
+| `imageUrls` | array of strings | Up to 4 photos, each an `https://` link or a compressed JPEG data value. |
 | `likedBy` | array of strings | UIDs that liked the post. The like count is `likedBy.size()`. |
 | `commentCount` | number | Denormalized count, incremented by one in the comment batch. |
 | `createdAt` | timestamp | Server timestamp. |
@@ -1479,9 +1479,13 @@ registrations for one event order by `createdAt` alone, which is automatic.
   Storage is used.
 - `badges` is read-only from the client. `karma` only grows through the ledger
   amounts described above, and `flair` is a free cosmetic unlock.
-- Image fields hold external links because the project does not use Firebase
-  Storage and does not add an upload library without approval. This includes
-  `avatarUrl`: the profile header shows a linked photo when set and falls back to
+- Image fields hold an external `https://` link of at most 500 characters or a
+  compressed JPEG as `data:image/jpeg;base64,…`. The project uses no Firebase
+  Storage. The photo picker scales and compresses the image first: 256 px and
+  24 KB for avatars (`avatarUrl`), 1024 px and 144 KB for every other field, so
+  the encoded value stays at or below 32,023 and 192,023 characters. Four
+  full-size photos stay below the 1 MiB document limit. This includes
+  `avatarUrl`: the profile header shows the photo when set and falls back to
   initials while it loads, on failure, or when the field is empty.
 - Reports are readable in the app only by security and admins in the reporter's
   college. Students still cannot read a report back, and console access remains

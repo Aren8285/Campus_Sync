@@ -227,7 +227,8 @@ change together with the matching rating or bookmark document written in the sam
 batch, and the score always equals the size of `upvotedBy`.
 
 Doubt rules keep each question in its college, require the asker's own UID and
-name, allow at most three (doubts) or two (answers) `https://` image links, and
+name, allow at most three (doubts) or two (answers) images (an `https://` link or
+an encoded photo), and
 force `status = "open"` with no accepted answer on create. Only the asker can
 accept: the batch must mark the doubt solved, point `acceptedAnswerId` at a real
 answer in that doubt, set that answer `accepted`, and clear any previous accepted
@@ -243,7 +244,7 @@ completed request that belongs to the caller and moves the tutor's rating counte
 in the same batch.
 
 Market rules keep each listing in the seller's college, require the seller's own
-UID, names, and profile username, limit image links to four `https://` addresses,
+UID, names, and profile username, limit photos to four validated images,
 and enforce the price rule (`sell` above zero, `free`/`exchange` exactly zero).
 Only the seller can edit the details, delete, move the status among the three
 allowed values, and extend `expiresAt` (never shorten it). A named buyer must be a
@@ -422,7 +423,7 @@ IDs; tokens still work and are accepted by both the relay and the console.
 6. Finish onboarding: username, department, year, graduation year, optional bio,
    skills, and interests.
 7. Open the **Home** tab and tap **Share something with your college**.
-8. Add text and up to four public image links, then tap **Post**.
+8. Add text and up to four photos, either picked or as public links, then tap **Post**.
 9. Like the post, open it, comment, and reply to your own comment.
 10. Add a story from the story bar, then open it and check the progress bars.
 11. Open a student profile from a post and try **Block** and **Report**.
@@ -576,8 +577,9 @@ IDs; tokens still work and are accepted by both the relay and the console.
 - **Feed fails with "The query requires an index"** — create the composite
   indexes from step 7, or open the link in the error. This is expected on a new
   project.
-- **Images do not load** — the app stores image links, not uploads. Use a public
-  `https://` link that returns an image file.
+- **Images do not load** — the app stores a capped JPEG inside the document or a
+  public `https://` link. Use a link that returns an image file, or replace the
+  photo with the picker. A photo rejected on save is above the size cap.
 - **A story stays visible after 24 hours** — check that the TTL policy from
   step 5 exists on `stories.expiresAt`, and that the device clock is correct.
 - **Reports** — the app cannot read `/reports`. Open the collection in the

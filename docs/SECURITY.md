@@ -32,9 +32,11 @@ what `firestore.rules` enforces or what the client does in addition.
   other student's profile is in the caller's college. The follow graph is the exception:
   each student can read only edges they are part of, and chat creation checks both
   directions with `exists()`, which does not require read access.
-- **Immutable media fields.** Stories and chat messages accept only `https://`
-  links (text stories carry none), and messages are either text or an image, never
-  both. Cleartext links are rejected at the database, not just hidden in the UI.
+- **Immutable media fields.** Image fields accept an `https://` link of at most
+  500 characters or a compressed JPEG data value inside the size cap (24 KB for
+  avatars, 144 KB elsewhere). Messages are either text or an image, never both.
+  Cleartext `http://`, `file://`, and `content://` values are rejected at the
+  database, not just hidden in the UI.
 - **Owner-only mutations.** Likes change only the caller's UID, `seenBy` only adds
   the caller, `readAt`/`mutedBy` only change the caller's entry, and profile edits
   cannot touch `collegeId`, `karma`, `badges`, or `createdAt`. The owner profile
@@ -59,7 +61,7 @@ what `firestore.rules` enforces or what the client does in addition.
 - **Alumni content stays in the college.** Alumni profiles, mentorship requests,
   career posts (and comments), and job posts are readable only by the same
   `collegeId`; the profile, request, and job documents are written by their owner
-  with bounded text and `https://`-only links.
+  with bounded text and media that the rules validate.
 - **Message requests cannot be bypassed.** An accepted direct chat requires a
   follow edge in either direction; a pending request must be created by its
   sender, and only the recipient can accept it.
@@ -82,8 +84,12 @@ what `firestore.rules` enforces or what the client does in addition.
   another device.
 - **Lock-screen privacy.** Chat notifications use `VISIBILITY_PRIVATE` with a
   generic public version, so message text is not shown on a secure lock screen.
-- **Only https images.** The shared image loader refuses anything but `https://`,
-  and post, story, and message composers validate the scheme before writing.
+- **Media from the phone or a link.** The photo picker shrinks and compresses the
+  image on a background thread before it reaches the form. Post, story, message,
+  event, Learn, market, and profile composers validate the value with the same
+  check, and the shared image loader accepts only `https://` or a valid encoded
+  JPEG. A photo stays inside its document, so a document read downloads it: the
+  profile and chat screens cap the decoded size, and list rows show no photos.
 - **No cleartext traffic.** The app does not opt into cleartext HTTP; Android's
   default network security policy blocks it.
 - **Validated navigation input.** A chat ID arriving from a notification intent is
