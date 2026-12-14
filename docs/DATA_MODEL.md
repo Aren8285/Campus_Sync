@@ -1104,7 +1104,7 @@ none is needed: they are ignored once stale and reused on the next update.
 | `senderName` | string | Copied from the sender's profile when the message is sent. |
 | `type` | string | `text` or `image`. |
 | `text` | string | Up to 2000 characters; empty only for image messages. |
-| `imageUrl` | string | External `https://` link. Files are never uploaded. |
+| `imageUrl` | string | An `https://` link or a compressed JPEG data value of at most 144 KB. |
 | `createdAt` | timestamp | Server timestamp. |
 
 A message is exactly one kind: `text` needs non-empty `text` and an empty

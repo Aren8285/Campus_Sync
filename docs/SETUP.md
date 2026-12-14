@@ -228,8 +228,8 @@ batch, and the score always equals the size of `upvotedBy`.
 
 Doubt rules keep each question in its college, require the asker's own UID and
 name, allow at most three (doubts) or two (answers) images (an `https://` link or
-an encoded photo), and
-force `status = "open"` with no accepted answer on create. Only the asker can
+an encoded photo), and force `status = "open"` with no accepted answer on create.
+Only the asker can
 accept: the batch must mark the doubt solved, point `acceptedAnswerId` at a real
 answer in that doubt, set that answer `accepted`, and clear any previous accepted
 answer; an answer written by the asker is refused. `answerCount` may only move by
