@@ -32,6 +32,9 @@ data class BoardThreadPage(
 interface BoardRepository {
     suspend fun ensureBasicBoards()
 
+    /** College admins only: adds a topic board for the caller's own college. */
+    suspend fun createBoard(name: String, description: String): String
+
     /** Boards for one college, alphabetically. */
     fun observeBoards(collegeId: String): Flow<List<Board>>
 

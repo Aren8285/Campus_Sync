@@ -77,6 +77,50 @@ class FirestoreBoardRepository @Inject constructor(
         }
     }
 
+    override suspend fun createBoard(name: String, description: String): String {
+        val uid = requireUid()
+        val cleanName = name.trim()
+        val cleanDescription = description.trim()
+
+        if (cleanName.isBlank()) throw AppException("Give the board a name.")
+        if (cleanName.length > MAX_BOARD_NAME_LENGTH) {
+            throw AppException("Board names can be up to $MAX_BOARD_NAME_LENGTH characters.")
+        }
+        if (cleanDescription.length > MAX_BOARD_DESCRIPTION_LENGTH) {
+            throw AppException(
+                "Board descriptions can be up to $MAX_BOARD_DESCRIPTION_LENGTH characters."
+            )
+        }
+
+        try {
+            val profile = users.document(uid).get().awaitResult()
+            if (profile.getString("role") != "admin") {
+                throw AppException("Only college admins can create boards.")
+            }
+            val collegeId = profile.getString("collegeId").orEmpty()
+            if (collegeId.isBlank()) {
+                throw AppException("Finish your profile before creating boards.")
+            }
+
+            val reference = boards.document()
+            reference.set(
+                mapOf(
+                    "collegeId" to collegeId,
+                    "name" to cleanName,
+                    "description" to cleanDescription,
+                    "moderatorIds" to emptyList<String>(),
+                    "createdAt" to FieldValue.serverTimestamp()
+                )
+            ).awaitResult()
+
+            return reference.id
+        } catch (error: Exception) {
+            if (error is CancellationException) throw error
+            if (error is AppException) throw error
+            throw error.toFirestoreException("We couldn't create this board. Please try again.")
+        }
+    }
+
     override fun observeBoards(collegeId: String): Flow<List<Board>> = callbackFlow {
         val registration = boards
             .whereEqualTo("collegeId", collegeId)
@@ -903,6 +947,8 @@ class FirestoreBoardRepository @Inject constructor(
         const val TYPE_THREAD = "thread"
         const val TYPE_COMMENT = "comment"
         const val BOARD_LIMIT = 50
+        const val MAX_BOARD_NAME_LENGTH = 60
+        const val MAX_BOARD_DESCRIPTION_LENGTH = 300
         const val COMMENT_LIMIT = 200
         const val MAX_TITLE_LENGTH = 120
         const val MAX_BODY_LENGTH = 2000

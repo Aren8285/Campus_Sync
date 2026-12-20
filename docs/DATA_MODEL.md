@@ -323,6 +323,13 @@ Rules allow only the event host to update a registration, only the three
 check-in fields, and only `false → true` (check in) or `true → false` (undo). A
 student can never set their own `checkedIn` flag.
 
+The **Report** tab in Events lists the events the caller hosts (latest start
+first, up to 50, filtered by `hostId` and the caller's `collegeId`). Opening one
+shows an event report built from the event document and the host-only
+registration listener: registered count, showed up, no-shows, attendance rate,
+and the attendee list with **Check in** and **Undo** controls. No extra collection
+is written for statistics.
+
 ### Event reminders
 
 Reminders are local, not data: when a student registers, the app schedules one
@@ -645,8 +652,11 @@ the request.
 
 ## `/boards/{boardId}`
 
-A message board for one college. Boards are created by the owner in the Firebase
-console (see `docs/SETUP.md`); the app only reads them.
+A message board for one college. The app creates the three starter boards
+`<collegeId>_general`, `<collegeId>_study`, and `<collegeId>_campus` on first
+open. A college admin (`role: "admin"` in `/users/{uid}`) can add topic boards
+from the board list; the app picks the document ID. Boards are also managed in
+the Firebase console (see `docs/SETUP.md`).
 
 | Field | Type | Notes |
 |---|---|---|
@@ -656,7 +666,7 @@ console (see `docs/SETUP.md`); the app only reads them.
 | `moderatorIds` | array of strings | UIDs allowed to pin, delete, restore hidden anonymous items, and reveal anonymous authors on this board. May be empty. |
 | `createdAt` | timestamp | When the board was added in the console. |
 
-Suggested starter boards: `General`, `Hostel`, `Placements`, `Memes`.
+Suggested console starter boards: `General`, `Hostel`, `Placements`, `Memes`.
 
 Example:
 
@@ -669,8 +679,14 @@ boards/general
   createdAt: <timestamp>
 ```
 
-Reads are limited to students in `collegeId`. Nobody can write boards from the
-app; the console bypasses rules, which is how the owner manages them.
+Reads and the board list are limited to students in `collegeId`, so boards never
+appear in another college. A verified student of the college can create the three
+starter boards with their fixed names and descriptions. An admin of the college
+can create a topic board with a name of 1–60 characters and a description of up
+to 300 characters; its `collegeId` must be the admin's own college, and a starter
+board ID cannot be reused. Nobody can rename, delete, or change `moderatorIds`
+from the app. The console bypasses rules, which is how the owner manages
+existing boards and moderators.
 
 ## `/boards/{boardId}/threads/{threadId}`
 
@@ -1354,7 +1370,7 @@ karma** reads the newest 30 entries with `userId == me`.
 | `/users/{uid}/wishlist` | owner only | owner only, `listingId` = document ID | nobody | owner only |
 | `/sellerReviews/{listingId}_{buyerId}` | buyer and seller | the named buyer of a sold listing, value 1–5 | nobody | nobody |
 | `/sellerStats/{sellerId}` | same college | seller only, zeroed counters | rating counters +1 count, +1..+5 sum | nobody |
-| `/boards/{boardId}` | same college | nobody (console only) | nobody | nobody |
+| `/boards/{boardId}` | same college | starter boards by same-college students; topic boards by same-college admins with their own `collegeId` | nobody | nobody |
 | `/boards/{boardId}/threads` | same college | same college, named or anonymous author fields, score 0, unpinned | own vote; comment count +1; moderator pin; ghost report +1 | author (by `authorId` or ghost identity) or board moderator |
 | `/boards/{boardId}/threads/{threadId}/comments` | same college | same college, depth = parent + 1, max 3, named or anonymous | own vote; ghost report +1 | author (by `authorId` or ghost identity) or board moderator |
 | `/boards/{boardId}/threads/{threadId}/ghostReports` | nobody | same college, anonymous item, one per reporter | nobody | nobody |
@@ -1481,9 +1497,14 @@ registrations for one event order by `createdAt` alone, which is automatic.
   amounts described above, and `flair` is a free cosmetic unlock.
 - Image fields hold an external `https://` link of at most 500 characters or a
   compressed JPEG as `data:image/jpeg;base64,…`. The project uses no Firebase
-  Storage. The photo picker scales and compresses the image first: 256 px and
+  Storage. When `CLOUDINARY_CLOUD_NAME` and `CLOUDINARY_UPLOAD_PRESET` are set in
+  the git-ignored `local.properties`, the picker uploads the compressed JPEG to
+  Cloudinary through an unsigned preset and stores the returned
+  `https://res.cloudinary.com/...` link, which uses the same `https://` field
+  rule; the inline JPEG is the fallback when the upload fails or is not
+  configured. The photo picker scales and compresses the image first: 256 px and
   24 KB for avatars (`avatarUrl`), 1024 px and 144 KB for every other field, so
-  the encoded value stays at or below 32,023 and 192,023 characters. Four
+  an inline encoded value stays at or below 32,023 and 192,023 characters. Four
   full-size photos stay below the 1 MiB document limit. This includes
   `avatarUrl`: the profile header shows the photo when set and falls back to
   initials while it loads, on failure, or when the field is empty.

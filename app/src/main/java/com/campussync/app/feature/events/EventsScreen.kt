@@ -83,7 +83,8 @@ enum class EventsSection(val label: String) {
     Notices("Notices"),
     MyCollege("My College"),
     Discover("Discover"),
-    Going("Going")
+    Going("Going"),
+    Report("Report")
 }
 
 data class EventsContent(
@@ -95,6 +96,7 @@ data class EventsContent(
     val eventsHasMore: Boolean,
     val category: EventCategory?,
     val going: List<CampusEvent>,
+    val hostedEvents: List<CampusEvent>,
     val isLoadingMore: Boolean
 ) {
     val canPostNotices: Boolean get() = profile.canManageNotices()
@@ -120,6 +122,7 @@ class EventsViewModel @Inject constructor(
     private var notices = emptyList<Notice>()
     private var events = emptyList<CampusEvent>()
     private var going = emptyList<CampusEvent>()
+    private var hostedEvents = emptyList<CampusEvent>()
     private var noticesCursor: NoticeCursor? = null
     private var eventsCursor: EventCursor? = null
     private var noticesHasMore = false
@@ -214,6 +217,7 @@ class EventsViewModel @Inject constructor(
                     }
 
                     EventsSection.Going -> Unit
+                    EventsSection.Report -> Unit
                 }
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
@@ -279,6 +283,7 @@ class EventsViewModel @Inject constructor(
             }
 
             EventsSection.Going -> going = eventRepository.getMyEvents()
+            EventsSection.Report -> hostedEvents = eventRepository.getHostedEvents()
         }
 
         isLoadingMore = false
@@ -299,6 +304,7 @@ class EventsViewModel @Inject constructor(
                 eventsHasMore = eventsHasMore,
                 category = category,
                 going = going,
+                hostedEvents = hostedEvents,
                 isLoadingMore = isLoadingMore
             )
         )
@@ -310,6 +316,7 @@ fun EventsScreen(
     onCreateEvent: () -> Unit,
     onCreateNotice: () -> Unit,
     onOpenEvent: (String) -> Unit,
+    onOpenReport: (String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: EventsViewModel = hiltViewModel()
 ) {
@@ -374,6 +381,7 @@ fun EventsScreen(
                         onSelectCategory = viewModel::selectCategory,
                         onLoadMore = viewModel::loadMore,
                         onOpenEvent = onOpenEvent,
+                        onOpenReport = onOpenReport,
                         onCreateEvent = onCreateEvent,
                         onCreateNotice = onCreateNotice,
                         onSetPinned = viewModel::setPinned,
@@ -394,6 +402,7 @@ private fun EventsBody(
     onSelectCategory: (EventCategory?) -> Unit,
     onLoadMore: () -> Unit,
     onOpenEvent: (String) -> Unit,
+    onOpenReport: (String) -> Unit,
     onCreateEvent: () -> Unit,
     onCreateNotice: () -> Unit,
     onSetPinned: (Notice, Boolean) -> Unit,
@@ -437,6 +446,11 @@ private fun EventsBody(
             EventsSection.Going -> GoingList(
                 going = content.going,
                 onOpenEvent = onOpenEvent
+            )
+
+            EventsSection.Report -> HostedEventsList(
+                hostedEvents = content.hostedEvents,
+                onOpenReport = onOpenReport
             )
         }
     }
@@ -577,6 +591,31 @@ private fun ColumnScope.GoingList(
     ) {
         items(going, key = { it.id }) { event ->
             EventCard(event = event, onClick = { onOpenEvent(event.id) })
+        }
+    }
+}
+
+/** Organizer report list: every event the caller hosts, newest first. */
+@Composable
+private fun ColumnScope.HostedEventsList(
+    hostedEvents: List<CampusEvent>,
+    onOpenReport: (String) -> Unit
+) {
+    if (hostedEvents.isEmpty()) {
+        EmptyView(
+            modifier = Modifier.weight(1f),
+            message = "You haven't hosted any events yet. Host one to see attendance here."
+        )
+        return
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        items(hostedEvents, key = { it.id }) { event ->
+            EventCard(event = event, onClick = { onOpenReport(event.id) })
         }
     }
 }

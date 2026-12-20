@@ -45,6 +45,7 @@ import com.campussync.app.feature.alumni.CreateJobScreen
 import com.campussync.app.feature.alumni.MyMentorshipScreen
 import com.campussync.app.feature.boards.BoardThreadsScreen
 import com.campussync.app.feature.boards.BoardsScreen
+import com.campussync.app.feature.boards.CreateBoardScreen
 import com.campussync.app.feature.boards.CreateThreadScreen
 import com.campussync.app.feature.boards.ThreadDetailScreen
 import com.campussync.app.feature.chat.ChatListScreen
@@ -58,6 +59,7 @@ import com.campussync.app.feature.collab.PartnerPostDetailScreen
 import com.campussync.app.feature.events.CreateEventScreen
 import com.campussync.app.feature.events.CreateNoticeScreen
 import com.campussync.app.feature.events.EventDetailScreen
+import com.campussync.app.feature.events.EventReportScreen
 import com.campussync.app.feature.events.EventsScreen
 import com.campussync.app.feature.events.QrScannerScreen
 import com.campussync.app.feature.events.TicketScreen
@@ -236,6 +238,9 @@ fun MainShell(
                     onCreateNotice = { navController.navigate(Routes.CreateNotice) },
                     onOpenEvent = { eventId ->
                         navController.navigate(Routes.eventDetail(eventId))
+                    },
+                    onOpenReport = { eventId ->
+                        navController.navigate(Routes.eventReport(eventId))
                     }
                 )
             }
@@ -741,6 +746,18 @@ fun MainShell(
                     onBack = { navController.popBackStack() },
                     onOpenBoard = { boardId ->
                         navController.navigate(Routes.boardThreads(boardId))
+                    },
+                    onNewBoard = { navController.navigate(Routes.CreateBoard) }
+                )
+            }
+
+            composable(Routes.CreateBoard) {
+                CreateBoardScreen(
+                    onBack = { navController.popBackStack() },
+                    onCreated = { boardId ->
+                        navController.navigate(Routes.boardThreads(boardId)) {
+                            popUpTo(Routes.CreateBoard) { inclusive = true }
+                        }
                     }
                 )
             }
@@ -856,6 +873,17 @@ fun MainShell(
                 )
             ) {
                 QrScannerScreen(onBack = { navController.popBackStack() })
+            }
+
+            composable(
+                route = Routes.EventReport,
+                arguments = listOf(
+                    navArgument(Routes.EventIdArg) {
+                        type = NavType.StringType
+                    }
+                )
+            ) {
+                EventReportScreen(onBack = { navController.popBackStack() })
             }
 
             composable(Routes.UploadResource) {

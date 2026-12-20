@@ -4,11 +4,13 @@ import com.campussync.app.core.ui.components.AnimatedUiState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -101,6 +103,7 @@ class BoardsViewModel @Inject constructor(
 fun BoardsScreen(
     onBack: () -> Unit,
     onOpenBoard: (String) -> Unit,
+    onNewBoard: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: BoardsViewModel = hiltViewModel()
 ) {
@@ -140,9 +143,20 @@ fun BoardsScreen(
 
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+                            contentPadding = PaddingValues(16.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
+                            if (content.currentProfile.role == "admin") {
+                                item(key = "new-board") {
+                                    Button(
+                                        onClick = onNewBoard,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(text = "New board")
+                                    }
+                                }
+                            }
+
                             items(content.boards, key = { it.id }) { board ->
                                 BoardRow(
                                     board = board,

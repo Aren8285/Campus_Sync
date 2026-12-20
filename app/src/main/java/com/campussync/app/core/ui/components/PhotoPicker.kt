@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.net.Uri
 import android.util.Base64
+import com.campussync.app.core.upload.PhotoHost
 import com.campussync.app.core.util.JPEG_PREFIX
 import com.campussync.app.core.util.PhotoSize
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -30,15 +31,23 @@ fun PhotoPicker(
 ) {
     val resolver = LocalContext.current.contentResolver
     val scope = rememberCoroutineScope()
+    val hostingEnabled = PhotoHost.isConfigured
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
+    var uploadFallback by remember { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
             busy = true
             onPreparingChange(true)
             error = false
+            uploadFallback = false
             try {
-                onSelected(withContext(Dispatchers.IO) { preparePhoto(resolver, uri, size) })
+                val jpeg = withContext(Dispatchers.IO) { encodeJpeg(resolver, uri, size) }
+                val hostedUrl = if (hostingEnabled) PhotoHost.uploadJpeg(jpeg) else null
+                if (hostingEnabled && hostedUrl == null) uploadFallback = true
+                val value = hostedUrl
+                    ?: (JPEG_PREFIX + Base64.encodeToString(jpeg, Base64.NO_WRAP))
+                onSelected(value)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 error = true
@@ -50,11 +59,23 @@ fun PhotoPicker(
     }
     OutlinedButton(enabled = enabled && !busy, onClick = {
         picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-    }) { Text(if (busy) "Preparing photo…" else label) }
+    }) {
+        Text(
+            text = when {
+                !busy -> label
+                hostingEnabled -> "Uploading photo…"
+                else -> "Preparing photo…"
+            }
+        )
+    }
     if (error) Text("Couldn't read this photo. Try another image.")
+    if (uploadFallback) {
+        Text("Couldn't reach the photo host. This photo is saved inside the app instead.")
+    }
 }
 
-private fun preparePhoto(resolver: ContentResolver, uri: Uri, size: PhotoSize): String {
+/** Decodes, scales, and JPEG-compresses the picked photo off the main thread. */
+private fun encodeJpeg(resolver: ContentResolver, uri: Uri, size: PhotoSize): ByteArray {
     var bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, uri)) { decoder, info, _ ->
         val factor = minOf(1.0, size.dimension.toDouble() / maxOf(info.size.width, info.size.height))
         decoder.setTargetSize((info.size.width * factor).toInt().coerceAtLeast(1),
@@ -66,7 +87,7 @@ private fun preparePhoto(resolver: ContentResolver, uri: Uri, size: PhotoSize): 
             val output = ByteArrayOutputStream()
             check(bitmap.compress(Bitmap.CompressFormat.JPEG, 80, output))
             if (output.size() <= size.bytes) {
-                return JPEG_PREFIX + Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
+                return output.toByteArray()
             }
             val smaller = Bitmap.createScaledBitmap(bitmap, (bitmap.width / 2).coerceAtLeast(1),
                 (bitmap.height / 2).coerceAtLeast(1), true)

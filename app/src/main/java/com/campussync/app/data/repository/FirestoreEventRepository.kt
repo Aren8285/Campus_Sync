@@ -400,6 +400,29 @@ class FirestoreEventRepository @Inject constructor(
         }
     }
 
+    override suspend fun getHostedEvents(): List<CampusEvent> {
+        val uid = requireUid()
+        val collegeId = collegeIdOf(uid)
+
+        try {
+            // Filtering by collegeId keeps the query inside the read rule and
+            // needs only single-field indexes; sorting is done in memory.
+            val snapshot = events
+                .whereEqualTo("hostId", uid)
+                .whereEqualTo("collegeId", collegeId)
+                .limit(HOSTED_EVENTS_LIMIT.toLong())
+                .get()
+                .awaitResult()
+
+            return snapshot.documents
+                .mapNotNull { it.toEvent() }
+                .sortedByDescending { it.startsAt }
+        } catch (error: Exception) {
+            if (error is CancellationException) throw error
+            throw error.toFirestoreException("We couldn't load your hosted events.")
+        }
+    }
+
     private fun requireUid(): String =
         auth.currentUser?.uid ?: throw AppException("You're signed out. Please log in again.")
 
@@ -521,6 +544,7 @@ class FirestoreEventRepository @Inject constructor(
         const val CHECK_IN_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
         val secureRandom = java.security.SecureRandom()
         const val MY_EVENTS_LIMIT = 10
+        const val HOSTED_EVENTS_LIMIT = 50
         const val MAX_TITLE_LENGTH = 100
         const val MAX_DESCRIPTION_LENGTH = 2000
         const val MAX_VENUE_LENGTH = 200

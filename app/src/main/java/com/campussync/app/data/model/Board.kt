@@ -5,8 +5,9 @@ package com.campussync.app.data.model
  *
  * Firestore path: /boards/{boardId}
  *
- * Boards are created by the owner in the Firebase console. The app only reads
- * them, so the board list is small and the document ID is chosen by hand.
+ * Each college has its own boards. The three starter boards are created by the
+ * app on first open; a college admin (role "admin" in /users/{uid}) can add
+ * more topic boards from the app. Moderators are set in the Firebase console.
  */
 data class Board(
     val id: String = "",

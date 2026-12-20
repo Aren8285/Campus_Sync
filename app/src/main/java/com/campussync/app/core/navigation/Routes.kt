@@ -22,6 +22,7 @@ object Routes {
     const val ChatThread = "chat/{chatId}?about={about}"
 
     const val Boards = "boards"
+    const val CreateBoard = "compose/board"
     const val BoardThreads = "boards/{boardId}"
     const val CreateThread = "boards/{boardId}/new"
     const val ThreadDetail = "boards/{boardId}/threads/{threadId}"
@@ -32,6 +33,7 @@ object Routes {
     const val CreateNotice = "events/notice/new"
     const val EventTicket = "events/ticket/{eventId}"
     const val EventScanner = "events/scan/{eventId}"
+    const val EventReport = "events/report/{eventId}"
 
     const val ResourceDetail = "learn/resource/{resourceId}"
     const val UploadResource = "learn/upload"
@@ -132,6 +134,8 @@ object Routes {
     fun eventTicket(eventId: String): String = "events/ticket/$eventId"
 
     fun eventScanner(eventId: String): String = "events/scan/$eventId"
+
+    fun eventReport(eventId: String): String = "events/report/$eventId"
 
     fun resourceDetail(resourceId: String): String = "learn/resource/$resourceId"
 

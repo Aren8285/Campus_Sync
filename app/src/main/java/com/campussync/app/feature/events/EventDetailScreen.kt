@@ -588,10 +588,12 @@ fun EventDetailScreen(
                                     }
                                     items(content.registrations, key = { it.uid }) { student ->
                                         Row(
-                                            modifier = Modifier.fillMaxWidth(),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 4.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Column(modifier = Modifier.fillMaxSize()) {
+                                            Column(modifier = Modifier.weight(1f)) {
                                                 Text(
                                                     text = student.name.ifBlank { "Student" },
                                                     style = MaterialTheme.typography.bodyMedium
@@ -614,6 +616,18 @@ fun EventDetailScreen(
                                                     enabled = !busy
                                                 ) {
                                                     Text(text = "Undo")
+                                                }
+                                            } else {
+                                                OutlinedButton(
+                                                    onClick = {
+                                                        viewModel.setCheckedIn(
+                                                            uid = student.uid,
+                                                            checkedIn = true
+                                                        )
+                                                    },
+                                                    enabled = !busy
+                                                ) {
+                                                    Text(text = "Check in")
                                                 }
                                             }
                                         }
@@ -701,14 +715,14 @@ private fun RegistrationBlock(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            !content.registrationLoaded -> BusyButtonContent(true, "Checking registration…")
+            !content.registrationLoaded -> BusyButtonContent(true, "Checking registrationï¿½")
 
             content.isRegistered -> Button(
                 onClick = onUnregister,
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                BusyButtonContent(busy, if (busy) "Cancelling…" else "Unregister")
+                BusyButtonContent(busy, if (busy) "Cancellingï¿½" else "Unregister")
             }
 
             !event.registrationOpen -> Text(
@@ -728,7 +742,7 @@ private fun RegistrationBlock(
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                BusyButtonContent(busy, if (busy) "Registering…" else "Register")
+                BusyButtonContent(busy, if (busy) "Registeringï¿½" else "Register")
             }
         }
     }

@@ -118,10 +118,15 @@ student's email does not match.
 Do **not** create `users` or `usernames` documents by hand. The app creates them
 during onboarding and when usernames change.
 
-## 4. Create message boards
+## 4. Message boards
 
-Boards are console data; the app cannot create them. Every board belongs to one
-college.
+The app creates three starter boards for each college on first open:
+`<collegeId>_general`, `<collegeId>_study`, and `<collegeId>_campus`. A student
+with `role: "admin"` in `/users/{uid}` also gets a **New board** button in the
+board list to add topic boards for their own college. Every board belongs to one
+college, and students only see boards whose `collegeId` matches their profile.
+
+You can still add or manage boards in the console:
 
 1. Open **Firestore Database → Data**.
 2. Click **Start collection** and use the collection ID `boards`.
@@ -203,22 +208,27 @@ The rules editor starts from a placeholder `allow read, write: if false` rule on
 new database, so the published rules only match `firestore.rules` after this step
 runs; nothing is deployed to the project automatically.
 
-The board rules are included: students read boards for their college, write
-threads and comments, vote only on their own behalf, and moderators alone can
-pin. Boards themselves remain console-only.
-
-Ghost Mode rules are included too. Anonymous threads and comments are stored
-without `authorId` or `authorName`; the real UID is in a private
-`ghostIdentities` document that only board moderators can read. The daily limit
-counter can only go up by one and never above five, and reveal actions must
-write a `revealLogs` audit record with a reason before the identity is read.
+The board rules are included: students read boards only for their college, write
+threads and comments in their own college, vote only on their own behalf, and
+moderators alone can pin. College admins can create topic boards for their own
+college from the app; renaming, deleting, and assigning moderators stay
+console-only.
 
 The events rules let any verified student host an event and read public events
 from other colleges. Registrations compare the event's counter after the batch
 with its capacity, so registration is only accepted while it is open and the
 event is not full. Notice rules check your `/users/{uid}` role and badges before
 allowing a post or a pin. Registration documents now also require a 12-character
-`checkInCode`, and only the event host can move the three check-in fields.
+`checkInCode`, and only the event host can move the three check-in fields. The
+**Report** tab in Events shows each host their own events; the event report
+screen reads the host's registration list to show registered, checked-in,
+no-show, and attendance-rate numbers and to check students in or undo check-in.
+
+Ghost Mode rules are included too. Anonymous threads and comments are stored
+without `authorId` or `authorName`; the real UID is in a private
+`ghostIdentities` document that only board moderators can read. The daily limit
+counter can only go up by one and never above five, and reveal actions must
+write a `revealLogs` audit record with a reason before the identity is read.
 
 The Learn rules require a verified email, the author's own `collegeId` and UID, a
 public `https://` link, and zeroed counters on create. PYQ fields are required on
@@ -412,7 +422,48 @@ could not skip muted chats.
 Firebase 25.1 deprecated registration tokens in favour of Firebase Installation
 IDs; tokens still work and are accepted by both the relay and the console.
 
-## 9. Test the flow
+## 9. Optional: photo uploads to Cloudinary
+
+The app can upload picked photos to Cloudinary and store only the returned
+`https://` link in Firestore. This saves Firestore document space and downloads.
+No Firebase Storage, no Cloud Functions, and no new library are needed. Without
+these settings the app keeps the compressed JPEG inside the Firestore document,
+as before.
+
+1. Create a free account at [cloudinary.com](https://cloudinary.com) and open the
+   **Programmable Media** dashboard. Note the **Cloud name**.
+2. Open **Settings → Upload → Upload presets** and click **Add upload preset**.
+3. Set these values:
+   - **Preset name:** for example `campus_sync_unsigned` (remember the exact
+     spelling; it is case-sensitive).
+   - **Signing mode:** **Unsigned**. Do not use a signed preset in the app.
+   - **Asset folder:** `campus-sync` (the app does not send a folder per upload).
+   - **Allowed formats:** `jpg` (the app always sends JPEG).
+   - **Incoming transformation (optional):** limit to 1024 × 1024 px so a
+     modified client cannot fill the account with large images.
+   - Save the preset.
+4. Add the two values to `local.properties` in the project root. This file is
+   git-ignored and must stay out of the repository:
+
+   ```properties
+   CLOUDINARY_CLOUD_NAME=your_cloud_name
+   CLOUDINARY_UPLOAD_PRESET=campus_sync_unsigned
+   ```
+
+5. Rebuild the app. Every `ImageAttachmentField` now shows **Uploading photo…**
+   while a photo is sent. The returned `https://res.cloudinary.com/...` link is
+   stored in the same Firestore field that already accepts `https://` links.
+6. If the host is unreachable, the picker shows a note and saves the compressed
+   JPEG inside Firestore instead, so attachments still work.
+
+Cloudinary's free plan has a monthly credit allowance (25 credits at the time of
+writing). Check **Dashboard → Usage** occasionally. The unsigned preset name is
+visible in the APK; that is expected. Anyone who extracts it can upload files
+that fit the preset, so keep the folder and allowed formats narrow. Uploaded
+images get public links and are not deleted when a post is deleted; remove old
+files in the Cloudinary **Media Library** by hand.
+
+## 10. Test the flow
 
 1. Run the app.
 2. Tap **Create account**.
@@ -671,8 +722,9 @@ controls. Existing HTTPS links still work. No broad media-library permission or
 Firebase Storage bucket is required. The app follows the existing profile/chat
 approach: photos are decoded off the main thread, resized to at most 1024 pixels,
 and compressed to at most 144 KB of JPEG bytes (24 KB / 256 pixels for avatars).
-The encoded data is stored with the Firestore document. Four full-size attachments
-remain below the 1 MiB document limit. This is intended for basic campus photos;
+The encoded data is stored with the Firestore document, or uploaded to Cloudinary
+(see step 9) when that is configured. Four full-size attachments remain below
+the 1 MiB document limit. This is intended for basic campus photos;
 original-resolution media would require a separate object-storage design.
 
 Deploy `firestore.rules` together with the app when publishing these changes.

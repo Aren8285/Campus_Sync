@@ -155,6 +155,14 @@ These are accepted for the current Spark-plan design, not oversights:
 - **Campus-alert and mentorship switches have no sender yet.** They are stored and
   mirrored, and campus alerts currently appear only as an in-app banner. The
   screens say so instead of implying a notification exists.
+- **Photo hosting uses an unsigned Cloudinary preset.** The cloud name and
+  preset name are public configuration inside the APK. A modified client can
+  upload files that match the preset's folder, allowed formats, and incoming
+  transformation, which consumes the owner's Cloudinary credits. The preset
+  cannot require that the uploader is a signed-in Campus Sync student without a
+  server. Keep the preset narrow and monitor usage. Uploaded images have public
+  `https://` links, and deleting a post does not remove the hosted image; use the
+  Cloudinary Media Library for cleanup.
 - **Typing status is self-reported.** Turning it off stops this client from writing
   typing markers; a modified client can still write them. There is no online
   presence feature.
@@ -180,3 +188,7 @@ These are accepted for the current Spark-plan design, not oversights:
    keystores, or `tools/push-relay/node_modules`.
 8. Test account deletion once with a throwaway account after republishing the
    rules, and confirm the Auth user is removed last.
+9. If photo uploads are enabled, confirm the Cloudinary preset is **Unsigned**
+   with a narrow folder and allowed formats, keep the two `CLOUDINARY_*` values in
+   `local.properties` only, and check Cloudinary usage regularly. Never put the
+   Cloudinary API secret in the app or the repository.

@@ -82,6 +82,9 @@ ticked and add new work here instead of leaving TODOs in code.
 - [x] Manual username check-in when the camera is unavailable
 - [x] Checked-in badge, "18 / 32 checked in" count, and **Undo** for the host
 - [x] Host-only check-in rules for `checkedIn`, `checkedInAt`, and `checkedInBy`
+- [x] **Report** tab in Events: each organizer sees their own hosted events and
+      opens an event report with registered, showed-up, no-show, and attendance
+      rate numbers plus per-student **Check in** and **Undo** controls
 - [x] Local WorkManager reminders 24 hours and 1 hour before an event, cancelled
       on unregister or delete, and rescheduled at app start (max 20 events)
 - [x] New approved libraries (CameraX, bundled ML Kit barcode scanning, ZXing,
@@ -92,6 +95,8 @@ ticked and add new work here instead of leaving TODOs in code.
 - [ ] Check-in that does not trust the host device (would need a signed ticket or
       a server to verify the code)
 - [ ] Search and date-range filters beyond the category chips
+- [ ] Attendance export (CSV or share sheet) from the event report
+- [ ] Report totals across all hosted events on one page
 
 ## Iteration 4 — Learn (knowledge)
 
@@ -201,6 +206,10 @@ ticked and add new work here instead of leaving TODOs in code.
 - [x] Report threads/comments and hide blocked students' threads/comments
 - [x] Transactional one-vote-per-student scoring enforced by rules
 - [x] Rules and indexes for `/boards`, `threads`, and board `comments`
+- [x] College admins can create topic boards from the board list ("New board");
+      every board, thread, and comment is scoped to one college, and the rules
+      require the admin's own `collegeId` on create
+- [ ] Board rename, delete, and moderator management in the app (console only today)
 - [x] Ghost Mode: anonymous threads and comments with a random alias
 - [x] One alias per student per thread, ghost icon, and **OP** on the thread author
 - [x] Private `/ghostIdentities/{itemId}` readable only by board moderators;
@@ -343,5 +352,11 @@ ticked and add new work here instead of leaving TODOs in code.
       market, and profiles, stored as compressed JPEG data inside the document.
       Original-resolution media would need object storage, which the product
       constraints do not allow.
+- [x] Photos upload to Cloudinary through an unsigned preset when
+      `CLOUDINARY_CLOUD_NAME` and `CLOUDINARY_UPLOAD_PRESET` are set in
+      `local.properties`; only the returned `https://` link goes into Firestore,
+      and the compressed JPEG stays inline as the offline/error fallback
+- [ ] Signed photo uploads or server-side cleanup of orphaned Cloudinary images
+      (needs an approved server; today delete them in the Cloudinary console)
 - [ ] Scheduled cleanup for old data. Stories already use a Firestore TTL policy;
       other clean-up work would need an approved server option.

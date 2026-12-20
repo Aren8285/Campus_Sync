@@ -80,3 +80,39 @@ The ticket, scanner overlay, badges, and reminder notifications use only the
 existing black-and-white theme. The QR bitmap itself is drawn black on white by
 ZXing because that is what scanners read; it is displayed as a bitmap rather than
 as theme colours.
+
+## Photo hosting: Cloudinary unsigned upload
+
+- **What:** when `CLOUDINARY_CLOUD_NAME` and `CLOUDINARY_UPLOAD_PRESET` are set in
+  the git-ignored `local.properties`, `PhotoPicker` sends the compressed JPEG to
+  Cloudinary's upload endpoint with an unsigned preset and stores the returned
+  `secure_url` in Firestore. The app is the middle man: the student picks a photo
+  in the app and never pastes a link. Existing Firestore rules already accept
+  `https://` links up to 500 characters, so no rules change is needed.
+- **Why Cloudinary:** it supports unsigned client-side uploads by design. The
+  preset name is public configuration, not an API secret. The app sends only
+  `upload_preset` and `file`; the folder, allowed formats, and any incoming
+  transformation are fixed on the preset in the console. That keeps the secret
+  out of the APK and out of git. The free plan is metered in monthly credits
+  (25 at the time of writing), and uploads are small because the app already caps
+  photos at 24 KB or 144 KB.
+- **Why not the Cloudinary Android SDK:** it is a new dependency, and the upload
+  is one multipart POST. `PhotoHost` uses the built-in `HttpURLConnection` and
+  `org.json`, so no library or version changes.
+- **Why not Supabase Storage or Imgur:** Supabase storage needs a Supabase
+  account and signed or open policies, and its anon key would allow uploads to
+  the bucket; Imgur has stricter API terms and no useful image controls. Signed
+  uploads from any provider would need a server, which the Spark plan does not
+  allow.
+- **Fallback:** without the two `local.properties` values, or when the upload
+  fails, the same compressed JPEG is stored inline in the Firestore document as
+  before. The picker shows a short note when that fallback happens. This keeps
+  attachments working offline and keeps a new deployment usable before the
+  owner creates the Cloudinary preset.
+- **Cost and limits:** the preset is public, so a modified client can upload
+  files that fit the preset's folder, formats, and any transformation. Monitor
+  usage in the Cloudinary console. Uploaded images are public `https://` links;
+  deleting a post does not delete the hosted image because deleting requires the
+  API secret, which stays out of the app. Clean those up in the Media Library.
+  Cloudinary URLs stay well under the 500-character field cap, and a longer URL
+  is treated as a failed upload so it falls back inline.

@@ -350,31 +350,50 @@ service cloud.firestore {
       allow update: if false;
     }
 
-    // Colleges get three starter boards. Clients cannot change their details or
-    // assign moderators; existing console-managed boards remain readable.
+    // Colleges get three starter boards. A college admin can also add topic
+    // boards for their own college. Boards are never shared between colleges:
+    // reads and the list query require the caller's collegeId, and only an admin
+    // of the board's college can create one. Clients cannot rename, delete, or
+    // assign moderators; moderators are set in the console.
     match /boards/{boardId} {
       function isBasicBoardId() {
         return boardId in [myCollegeId() + '_general', myCollegeId() + '_study', myCollegeId() + '_campus'];
       }
       allow get: if isSignedIn() && (isBasicBoardId() || isSameCollege(resource.data.collegeId));
       allow list: if isSignedIn() && isSameCollege(resource.data.collegeId);
-      allow create: if isSignedIn()
-        && isBasicBoardId()
-        && request.resource.data.keys().hasOnly(['collegeId', 'name', 'description', 'moderatorIds', 'createdAt'])
-        && request.resource.data.collegeId == myCollegeId()
-        && request.resource.data.moderatorIds == []
-        && request.resource.data.createdAt == request.time
-        && (
-          (boardId == myCollegeId() + '_general'
-            && request.resource.data.name == 'General'
-            && request.resource.data.description == 'Introductions, questions, and campus conversations.')
-          || (boardId == myCollegeId() + '_study'
-            && request.resource.data.name == 'Study Help'
-            && request.resource.data.description == 'Ask for help, share study tips, and find study partners.')
-          || (boardId == myCollegeId() + '_campus'
-            && request.resource.data.name == 'Campus Life'
-            && request.resource.data.description == 'Clubs, activities, and everyday life on campus.')
-        );
+      allow create: if isSignedIn() && (
+        (isBasicBoardId()
+          && request.resource.data.keys().hasOnly(['collegeId', 'name', 'description', 'moderatorIds', 'createdAt'])
+          && request.resource.data.collegeId == myCollegeId()
+          && request.resource.data.moderatorIds == []
+          && request.resource.data.createdAt == request.time
+          && (
+            (boardId == myCollegeId() + '_general'
+              && request.resource.data.name == 'General'
+              && request.resource.data.description == 'Introductions, questions, and campus conversations.')
+            || (boardId == myCollegeId() + '_study'
+              && request.resource.data.name == 'Study Help'
+              && request.resource.data.description == 'Ask for help, share study tips, and find study partners.')
+            || (boardId == myCollegeId() + '_campus'
+              && request.resource.data.name == 'Campus Life'
+              && request.resource.data.description == 'Clubs, activities, and everyday life on campus.')
+          ))
+        || (myProfile().role == 'admin'
+          && !(boardId in [
+            myCollegeId() + '_general',
+            myCollegeId() + '_study',
+            myCollegeId() + '_campus'
+          ])
+          && request.resource.data.keys().hasOnly(['collegeId', 'name', 'description', 'moderatorIds', 'createdAt'])
+          && request.resource.data.collegeId == myCollegeId()
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.name.size() <= 60
+          && request.resource.data.description is string
+          && request.resource.data.description.size() <= 300
+          && request.resource.data.moderatorIds == []
+          && request.resource.data.createdAt == request.time)
+      );
       allow update, delete: if false;
 
       match /threads/{threadId} {

@@ -64,6 +64,9 @@ interface EventRepository {
     /** Upcoming events the student registered for. */
     suspend fun getMyEvents(): List<CampusEvent>
 
+    /** Events the caller hosts, newest start first, for the Report tab. */
+    suspend fun getHostedEvents(): List<CampusEvent>
+
     companion object {
         const val PAGE_SIZE = 10
     }
