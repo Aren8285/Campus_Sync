@@ -10,7 +10,7 @@ of the push relay. HTTP exposes only a health check and a wake-up endpoint.
    the free web service plan and tools/admin-worker root directory.
 2. Configure FIREBASE_SERVICE_ACCOUNT in Render with a dedicated service
    account for campus-sync-rapid. The worker requires Firebase Authentication
-   Admin and Cloud Datastore User access. Keep the credential out of Git and
+   Admin, Cloud Datastore User and Firebase Cloud Messaging API Admin access. Keep the credential out of Git and
    the Android app. Limit who can change code and deploy this service.
 3. Confirm that the live admin rules are already in place. Never deploy
    older Firestore rules as part of a worker release. Stop the laptop

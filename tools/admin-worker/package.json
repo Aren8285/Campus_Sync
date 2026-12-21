@@ -9,7 +9,7 @@
   },
   "scripts": {
     "start": "node render-admin.mjs",
-    "test": "node --test test-render.mjs"
+    "test": "node --test test-render.mjs test-activity.mjs"
   },
   "dependencies": {
     "firebase-admin": "^14.0.0"

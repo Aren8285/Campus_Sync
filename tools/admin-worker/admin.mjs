@@ -25,7 +25,8 @@ export function authorize(actor, job, target) {
   if (job.action === 'deleteAdmin') {
     check(master && target.role === 'admin' && target.adminScope !== 'master');
   } else {
-    check(['edit','alumni','deleteStudent'].includes(job.action) && target.role === 'student');
+    check(['edit','alumni','deleteStudent'].includes(job.action));
+    check(target.role === 'student' || (target.role === 'alumni' && job.action !== 'alumni'));
   }
 }
 
