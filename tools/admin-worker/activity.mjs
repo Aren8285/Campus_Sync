@@ -3,6 +3,7 @@ import {FieldValue} from 'firebase-admin/firestore';
 
 const id = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,256}$/.test(value);
 const sources = {
+  storyLike: /^stories\/[^/]+\/likes\/[^/]+$/,
   like: /^posts\/[^/]+$/,
   comment: /^posts\/[^/]+\/comments\/[^/]+$/,
   message: /^chats\/[^/]+\/messages\/[^/]+$/,
@@ -27,6 +28,13 @@ export async function resolveActivity({actor, kind, path}, read) {
     if (!board || board.archived) return;
   }
   switch(kind) {
+    case 'storyLike': {
+      if (parts[3] !== actor) return;
+      const story = await read(parent);
+      if (story?.expiresAt?.toMillis() > Date.now() && story.seenBy?.includes(actor))
+        return single(story.authorId,'liked your story');
+      break;
+    }
     case 'like':
       if (Array.isArray(source.likedBy) && source.likedBy.includes(actor)) return single(source.authorId,'liked your post');
       break;

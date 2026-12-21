@@ -65,3 +65,15 @@ test('admin editing covers local alumni without allowing privilege changes',()=>
   assert.throws(()=>authorize(actor,job,{role:'alumni',collegeId:'b'}));
   assert.throws(()=>authorize(actor,{...job,action:'alumni'},{role:'alumni',collegeId:'a'}));
 });
+
+test('story likes require a matching live story, viewer and like', async () => {
+  const job = {actor:'alice',kind:'storyLike',path:'stories/s/likes/alice'};
+  const docs = {'stories/s':{authorId:'bob',seenBy:['alice'],expiresAt:{toMillis:()=> Date.now()+10000}},[job.path]:{}};
+  const read = async path => docs[path];
+  assert.deepEqual((await resolveActivity(job,read)).recipients,['bob']);
+  assert.equal(await resolveActivity({...job,actor:'someone'},read),undefined);
+  docs['stories/s'].expiresAt.toMillis=()=>0;
+  assert.equal(await resolveActivity(job,read),undefined);
+  delete docs[job.path];
+  assert.equal(await resolveActivity(job,read),undefined);
+});
