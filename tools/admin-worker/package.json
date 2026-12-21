@@ -1,0 +1,17 @@
+{
+  "name": "campus-sync-admin",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Campus Sync admin web worker",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node render-admin.mjs",
+    "test": "node --test test-render.mjs"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.0.0"
+  }
+}
