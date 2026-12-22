@@ -144,6 +144,18 @@ class FeedViewModel @Inject constructor(
         }
     }
 
+    fun onLikeRemoved(postId: String) {
+        val uid = currentProfile?.uid ?: return
+        posts = posts.map { if (it.id == postId) it.copy(likedBy = it.likedBy - uid) else it }
+        publish()
+    }
+
+    fun likePost(post: Post) {
+        val uid = currentProfile?.uid ?: return
+        val current = posts.firstOrNull { it.id == post.id } ?: post
+        if (!current.isLikedBy(uid)) addLike(current, uid)
+    }
+
     fun toggleLike(post: Post) {
         val uid = currentProfile?.uid ?: return
         if (post.isLikedBy(uid)) {

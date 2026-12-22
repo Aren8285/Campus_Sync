@@ -1,5 +1,9 @@
 package com.campussync.app.feature.events
 
+import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material3.IconButton
+import com.campussync.app.core.sharing.SharedContent
+import com.campussync.app.core.sharing.ShareSheet
 import com.campussync.app.core.ui.components.AnimatedUiState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -713,6 +717,9 @@ private fun EventCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var shareOpen by remember { mutableStateOf(false) }
+    if (shareOpen) ShareSheet(SharedContent.from(event), onDismiss = { shareOpen = false })
+
     Card(
         modifier = modifier
             .fillMaxWidth()
@@ -735,12 +742,17 @@ private fun EventCard(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text(
-                    text = event.title.ifBlank { "Untitled event" },
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = event.title.ifBlank { "Untitled event" },
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(onClick = { shareOpen = true }) {
+                        Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = "Share event")
+                    }
+                }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     TagChip(text = event.category.label)

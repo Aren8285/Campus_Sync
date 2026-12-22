@@ -1,5 +1,6 @@
 package com.campussync.app.core.navigation
 
+import com.campussync.app.core.sharing.ShareReference
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -18,6 +19,8 @@ import com.campussync.app.feature.profile.OnboardingScreen
 
 @Composable
 fun CampusSyncApp(
+    initialSharedItem: ShareReference? = null,
+    onInitialSharedItemHandled: () -> Unit = {},
     initialChatId: String? = null,
     onInitialChatHandled: () -> Unit = {},
     initialEventId: String? = null,
@@ -40,6 +43,8 @@ fun CampusSyncApp(
             is SessionState.NeedsOnboarding -> OnboardingScreen()
 
             is SessionState.Ready -> MainShell(
+                initialSharedItem = initialSharedItem,
+                onInitialSharedItemHandled = onInitialSharedItemHandled,
                 initialChatId = initialChatId,
                 onInitialChatHandled = onInitialChatHandled,
                 initialEventId = initialEventId,

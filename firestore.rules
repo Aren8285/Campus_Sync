@@ -31,6 +31,22 @@ service cloud.firestore {
       return isSignedIn() && myCollegeId() == collegeId;
     }
 
+    function isCampusAdmin(collegeId) {
+      return isSameCollege(collegeId) && myProfile().role == 'admin';
+    }
+
+    // A Firebase project administrator appoints one account manager per campus.
+    // The app never grants or transfers this permission.
+    function managesCampusAdmins(collegeId) {
+      return isCampusAdmin(collegeId)
+        && get(/databases/$(database)/documents/adminManagers/$(collegeId)).data.uid == myUid();
+    }
+
+    match /adminManagers/{collegeId} {
+      allow get: if isCampusAdmin(collegeId);
+      allow list, write: if false;
+    }
+
     // Campus safety staff: the "admin" role or the "security" badge, both of
     // which can only be granted by editing the user document in the console.
     function isSecurityOrAdmin(collegeId) {
@@ -162,8 +178,7 @@ service cloud.firestore {
               && data.karma >= flairFloor(data.get('flair', ''))));
       }
 
-      // Edits can only touch the editable fields. The protected fields are checked
-      // separately so they can never change.
+      // Profile edits cannot change roles or other protected fields.
       allow update: if (
         // The owner edits their own profile, flair, and (only upward) karma.
         isOwner(uid)
@@ -221,7 +236,7 @@ service cloud.firestore {
         // the switch happens from the month after it. Rules cannot run on a
         // schedule, so the app performs this once when the student opens it, and
         // only these two fields may move. Everything else (karma, badges, posts)
-        // stays, and no other role change is possible from the client.
+        // stays.
         isOwner(uid)
           && resource.data.role == 'student'
           && request.resource.data.role == 'alumni'
@@ -235,6 +250,14 @@ service cloud.firestore {
             || (resource.data.graduationYear == request.time.year()
               && resource.data.get('graduationMonth', 5) < request.time.month())
           )
+      ) || (
+        // Only the appointed manager can demote another admin of this campus.
+        // The manager remains an admin and can never demote themselves here.
+        managesCampusAdmins(resource.data.collegeId)
+          && myUid() != uid
+          && resource.data.role == 'admin'
+          && request.resource.data.role == 'student'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
       );
 
       // Account deletion runs from Settings: the owner removes their own profile
@@ -718,6 +741,11 @@ service cloud.firestore {
     // can discover intercollege events; a "college" event stays in its college.
     // Any verified student can host one, and only the host edits or deletes it.
     match /events/{eventId} {
+      function canManageEvent() {
+        return isOwner(resource.data.hostId)
+          || (isSameCollege(resource.data.collegeId) && myProfile().role == 'admin');
+      }
+
       // The host edits the details, or opens and closes registration.
       function validDetails() {
         return request.resource.data.title is string
@@ -763,8 +791,8 @@ service cloud.firestore {
         && validDetails();
 
       allow update: if isSignedIn() && (
-        // The host edits the event details.
-        (isOwner(resource.data.hostId)
+        // The host and same-college admins can edit event details.
+        (canManageEvent()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'title',
             'description',
@@ -801,8 +829,8 @@ service cloud.firestore {
           ))
       );
 
-      // Only the host can remove an event. Tickets remain private to attendees.
-      allow delete: if isSignedIn() && isOwner(resource.data.hostId);
+      // Hosts and same-college admins can remove an event. Tickets remain private to attendees.
+      allow delete: if canManageEvent();
 
       // One registration per student: the document ID is the student's UID.
       match /registrations/{uid} {
@@ -1023,7 +1051,7 @@ service cloud.firestore {
         ]) && request.resource.data.reportCount == resource.data.reportCount + 1)
       );
 
-      allow delete: if isSignedIn() && isOwner(resource.data.authorId);
+      allow delete: if isSignedIn() && isOwner(resource.data.authorId) || isCampusAdmin(resource.data.collegeId);
 
       // One rating per student: the document ID is the rater's UID.
       match /ratings/{uid} {
@@ -1154,7 +1182,7 @@ service cloud.firestore {
           && request.resource.data.reportCount == resource.data.reportCount + 1)
       );
 
-      allow delete: if isSignedIn() && isOwner(resource.data.authorId);
+      allow delete: if isSignedIn() && isOwner(resource.data.authorId) || isCampusAdmin(resource.data.collegeId);
 
       // Answers under one doubt.
       match /answers/{answerId} {
@@ -1451,7 +1479,7 @@ service cloud.firestore {
           && request.resource.data.reportCount == resource.data.reportCount + 1)
       );
 
-      allow delete: if isSignedIn() && isOwner(resource.data.sellerId);
+      allow delete: if isSignedIn() && isOwner(resource.data.sellerId) || isCampusAdmin(resource.data.collegeId);
     }
 
     // A seller's marketplace rating. Created empty with the first listing so a
@@ -1558,7 +1586,7 @@ service cloud.firestore {
 
       // Deleting a post removes the document. Its comments and likes become
       // unreachable because those rules require this post to exist.
-      allow delete: if isOwner(resource.data.authorId);
+      allow delete: if isOwner(resource.data.authorId) || isCampusAdmin(resource.data.collegeId);
 
       // Comments live in a subcollection. Threading is one level deep.
       match /comments/{commentId} {
@@ -1626,7 +1654,7 @@ service cloud.firestore {
         && request.resource.data.seenBy.size() == resource.data.seenBy.size() + 1
         && request.auth.uid in request.resource.data.seenBy;
 
-      allow delete: if isOwner(resource.data.authorId);
+      allow delete: if isOwner(resource.data.authorId) || isCampusAdmin(resource.data.collegeId);
     }
 
     // Blocks are private to the student who created them.

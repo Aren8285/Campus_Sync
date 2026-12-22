@@ -4,6 +4,20 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.pointerInput
+import com.campussync.app.core.ui.components.ProfileAvatar
+import com.campussync.app.data.model.UserProfile
+import kotlinx.coroutines.CancellationException
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -67,46 +81,72 @@ fun StoryViewerScreen(
         is UiState.Success -> StoryViewer(
             content = viewerState.data,
             onSeen = viewModel::markSeen,
+            getViewers = viewModel::getViewers,
             onClose = onClose
         )
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun StoryViewer(
+internal fun StoryViewer(
     content: StoryViewerContent,
     onSeen: (String) -> Unit,
+    getViewers: suspend (Story, String) -> List<UserProfile>,
     onClose: () -> Unit
 ) {
     val stories = content.stories
     if (stories.isEmpty()) return
 
-    var index by remember(stories) { mutableIntStateOf(0) }
-    val progress = remember { Animatable(0f) }
-    val current = stories.getOrNull(index) ?: return
+    var selectedId by remember { mutableStateOf(stories.first().id) }
+    var showViewers by remember { mutableStateOf(false) }
+    val index = stories.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
+    val current = stories[index]
+    val progress = remember(current.id) { Animatable(0f) }
+    val latestStories by rememberUpdatedState(stories)
+    val close by rememberUpdatedState(onClose)
 
-    LaunchedEffect(index, stories) {
-        progress.snapTo(0f)
-        progress.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(durationMillis = STORY_DURATION_MS, easing = LinearEasing)
-        )
-        if (progress.value >= 1f) {
-            if (index < stories.lastIndex) index += 1 else onClose()
+    fun move(offset: Int) {
+        val sequence = latestStories
+        val currentIndex = sequence.indexOfFirst { it.id == current.id }
+        val next = sequence.getOrNull(currentIndex + offset)
+        if (next != null) selectedId = next.id
+        else if (offset > 0) close()
+    }
+
+    LaunchedEffect(current.id) {
+        if (content.currentUid !in current.seenBy) onSeen(current.id)
+    }
+
+    LaunchedEffect(current.id, showViewers) {
+        if (!showViewers) {
+            val remaining = ((1f - progress.value) * STORY_DURATION_MS).toInt()
+            progress.animateTo(1f, tween(remaining, easing = LinearEasing))
+            move(1)
         }
     }
 
-    LaunchedEffect(index) {
-        val story = stories.getOrNull(index) ?: return@LaunchedEffect
-        if (story.authorId != content.currentUid) {
-            onSeen(story.id)
-        }
-    }
+    val navigateStory by rememberUpdatedState<(Int) -> Unit> { move(it) }
+    val authorStories = stories.filter { it.authorId == current.authorId }
+    val authorIndex = authorStories.indexOfFirst { it.id == current.id }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface)
+            .pointerInput(Unit) {
+                var distance = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { distance = 0f },
+                    onDragEnd = {
+                        if (distance < -48.dp.toPx()) navigateStory(1)
+                        if (distance > 48.dp.toPx()) navigateStory(-1)
+                    }
+                ) { change, delta ->
+                    change.consume()
+                    distance += delta
+                }
+            }
     ) {
         when {
             current.type == StoryType.Image && current.imageUrl.isNotBlank() -> {
@@ -114,7 +154,7 @@ private fun StoryViewer(
                     url = current.imageUrl,
                     contentDescription = "Story image",
                     modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
+                    contentScale = ContentScale.Fit
                 )
                 if (current.text.isNotBlank()) {
                     Text(
@@ -155,7 +195,7 @@ private fun StoryViewer(
                     .weight(1f)
                     .fillMaxHeight()
                     .clickable {
-                        if (index > 0) index -= 1 else onClose()
+                        move(-1)
                     }
             )
             Box(
@@ -163,7 +203,7 @@ private fun StoryViewer(
                     .weight(1f)
                     .fillMaxHeight()
                     .clickable {
-                        if (index < stories.lastIndex) index += 1 else onClose()
+                        move(1)
                     }
             )
         }
@@ -176,10 +216,10 @@ private fun StoryViewer(
                 .padding(horizontal = 12.dp, vertical = 10.dp)
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                stories.forEachIndexed { itemIndex, _ ->
+                authorStories.forEachIndexed { itemIndex, _ ->
                     val fraction = when {
-                        itemIndex < index -> 1f
-                        itemIndex == index -> progress.value
+                        itemIndex < authorIndex -> 1f
+                        itemIndex == authorIndex -> progress.value
                         else -> 0f
                     }
 
@@ -234,19 +274,58 @@ private fun StoryViewer(
         }
 
         if (current.authorId == content.currentUid) {
-            Text(
-                text = "Seen by ${current.seenBy.size}",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 24.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f))
-                    .padding(horizontal = 14.dp, vertical = 6.dp)
-            )
+            TextButton(
+                onClick = { showViewers = true },
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp)
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f), RoundedCornerShape(50))
+            ) {
+                Text("Viewers (${current.seenBy.distinct().count { it != content.currentUid }})")
+            }
         }
+    }
 
+    if (showViewers && current.authorId == content.currentUid) {
+        ModalBottomSheet(onDismissRequest = { showViewers = false }) {
+            var retry by remember { mutableIntStateOf(0) }
+            val viewers by produceState<UiState<List<UserProfile>>>(UiState.Loading, current.id, current.seenBy, retry) {
+                value = UiState.Loading
+                value = try {
+                    UiState.Success(getViewers(current, content.collegeId))
+                } catch (error: Exception) {
+                    if (error is CancellationException) throw error
+                    UiState.Error(error.message ?: "Couldn't load viewers.")
+                }
+            }
+            Column(Modifier.fillMaxWidth().padding(20.dp)) {
+                Text("Story viewers", style = MaterialTheme.typography.titleLarge)
+                when (val result = viewers) {
+                    UiState.Loading -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 16.dp))
+                    UiState.Empty -> Text("No views yet.")
+                    is UiState.Error -> {
+                        Text(result.message)
+                        TextButton(onClick = { retry++ }) { Text("Retry") }
+                    }
+                    is UiState.Success -> {
+                        if (result.data.isEmpty()) Text("No viewers to show yet.", Modifier.padding(top = 16.dp))
+                        LazyColumn(Modifier.fillMaxWidth().fillMaxHeight(0.5f)) {
+                            items(result.data, key = { it.uid }) { viewer ->
+                                Row(
+                                    Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    ProfileAvatar(viewer.name, viewer.avatarUrl, size = 40.dp)
+                                    Column {
+                                        Text(viewer.name.ifBlank { "Student" })
+                                        Text("@${viewer.username}", style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

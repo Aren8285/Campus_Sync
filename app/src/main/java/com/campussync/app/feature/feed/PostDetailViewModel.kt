@@ -157,6 +157,23 @@ class PostDetailViewModel @Inject constructor(
         }
     }
 
+    private var addingLike = false
+
+    fun likePost(post: Post) {
+        val uid = profile?.uid ?: return
+        val current = (_uiState.value as? UiState.Success)?.data?.post ?: post
+        if (addingLike || uid in current.likedBy) return
+        addingLike = true
+        viewModelScope.launch {
+            try {
+                feedRepository.setLiked(post.id, liked = true)
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                _message.value = error.message ?: "We couldn't save your like."
+            } finally { addingLike = false }
+        }
+    }
+
     fun toggleLike(post: Post) {
         val uid = profile?.uid ?: return
         val liked = uid in post.likedBy

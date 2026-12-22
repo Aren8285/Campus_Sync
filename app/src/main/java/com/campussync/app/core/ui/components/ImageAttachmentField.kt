@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -38,7 +37,8 @@ fun ImageAttachmentField(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     size: PhotoSize = PhotoSize.Message,
-    preparationState: ImagePreparationState = rememberImagePreparation()
+    preparationState: ImagePreparationState = rememberImagePreparation(),
+    allowCrop: Boolean = false
 ) {
     val key = remember { java.util.UUID.randomUUID().toString() }
     var preparing by remember { mutableStateOf(false) }
@@ -52,13 +52,18 @@ fun ImageAttachmentField(
     ) {
         Text(label, style = MaterialTheme.typography.labelLarge)
         if (value.isNotBlank()) {
-            RemoteImage(value, label, Modifier.fillMaxWidth().height(160.dp))
+            RemoteImage(
+                value, label, Modifier.fillMaxWidth(),
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                naturalFrame = true
+            )
         }
         if (preparing) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PhotoPicker(
                 label = if (value.isBlank()) "Choose photo" else "Replace photo",
                 size = size,
+                allowCrop = allowCrop,
                 onSelected = onValueChange,
                 enabled = enabled,
                 onPreparingChange = {

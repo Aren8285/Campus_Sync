@@ -344,6 +344,13 @@ ticked and add new work here instead of leaving TODOs in code.
 - [ ] Verify group membership by college (needs a rules-friendly design; up to 50
       `get()` calls would exceed rule limits)
 
+## Campus dashboard and social interactions
+
+- [x] Share posts and events, view post likes and story viewers, and swipe between stories.
+- [x] Crop gallery photos before attaching them to a chat.
+- [x] Open campus lists from dashboard tiles, moderate campus content, and let the appointed account manager demote another admin.
+- [x] Add the Active events dashboard index on `events(collegeId ASC, endsAt ASC)`.
+
 ## Later / blocked
 
 - [ ] Profile photos in feed, comment, chat, and board rows. The profile screens

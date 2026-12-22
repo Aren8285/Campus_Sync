@@ -1,5 +1,7 @@
 package com.campussync.app.feature.feed
 
+import com.campussync.app.core.sharing.SharedContent
+import com.campussync.app.core.sharing.ShareSheet
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.MoreVert
@@ -19,6 +22,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -36,7 +40,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -72,7 +75,8 @@ fun FeedScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
-    val context = LocalContext.current
+    var shareTarget by remember { mutableStateOf<SharedContent?>(null) }
+    var likesPostId by remember { mutableStateOf<String?>(null) }
     var reportTarget by remember { mutableStateOf<Post?>(null) }
     var hasLoadedOnce by remember { mutableStateOf(false) }
 
@@ -94,10 +98,18 @@ fun FeedScreen(
         }
     }
 
+    shareTarget?.let { ShareSheet(it, onDismiss = { shareTarget = null }) }
+    likesPostId?.let { PostLikesSheet(it, onDismiss = { likesPostId = null }, onOpenProfile = onOpenProfile, onLikeRemoved = viewModel::onLikeRemoved) }
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        floatingActionButton = {
+            FloatingActionButton(onClick = onCreatePost) {
+                Icon(Icons.Outlined.Add, contentDescription = "Create post")
+            }
+        }
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -214,7 +226,8 @@ fun FeedScreen(
                     ) {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 80.dp)
                         ) {
                             item(key = "urgent-campus-alert") {
                                 UrgentCampusAlertBanner(onOpenSafety = onOpenSafety)
@@ -224,13 +237,11 @@ fun FeedScreen(
                                 StoryBar(
                                     groups = content.storyGroups,
                                     currentUid = content.currentProfile?.uid.orEmpty(),
+                                    currentName = content.currentProfile?.name.orEmpty(),
+                                    currentAvatarUrl = content.currentProfile?.avatarUrl.orEmpty(),
                                     onAddStory = onAddStory,
                                     onOpenStories = onOpenStories
                                 )
-                            }
-
-                            item(key = "compose") {
-                                CreatePostRow(onClick = onCreatePost)
                             }
 
                             if (content.posts.isEmpty()) {
@@ -248,9 +259,10 @@ fun FeedScreen(
                                     currentUid = content.currentProfile?.uid.orEmpty(),
                                     onOpen = { onOpenPost(post.id) },
                                     onAuthorClick = { onOpenProfile(post.authorId) },
-                                    onLike = { viewModel.toggleLike(post) },
+                                    onLike = { viewModel.likePost(post) },
+                                    onShowLikes = { likesPostId = post.id },
                                     onComment = { onOpenPost(post.id) },
-                                    onShare = { sharePost(context, post) },
+                                    onShare = { shareTarget = SharedContent.from(post) },
                                     onDelete = { viewModel.deletePost(post.id) },
                                     onBlock = {
                                         viewModel.blockUser(
@@ -301,17 +313,5 @@ fun FeedScreen(
                 reportTarget = null
             }
         )
-    }
-}
-
-@Composable
-private fun CreatePostRow(onClick: () -> Unit) {
-    OutlinedButton(
-        onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-    ) {
-        Text(text = "Share something with your college")
     }
 }

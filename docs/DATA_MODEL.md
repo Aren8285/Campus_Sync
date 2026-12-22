@@ -97,6 +97,13 @@ change nothing else, because an award is written by the student who caused it.
 Rules cannot name the matching ledger entry from the user document, so that half
 of the pairing lives in `/karmaLedger`; see the limitations at the end.
 
+## `/adminManagers/{collegeId}`
+
+The `uid` string identifies the admin appointed to manage accounts for this
+college. A Firebase project administrator sets the document. Verified admins in
+the college can read it, and clients have no write access. The app allows its
+appointed admin to change another admin's role to `student` in the same college.
+
 ## `/usernames/{username}`
 
 A reservation document that keeps usernames unique.

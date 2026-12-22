@@ -92,6 +92,8 @@ fun Chat.previewText(): String {
         "Say hello"
     }
 
+    if (last.text.startsWith("Campus Sync post\n")) return "Shared a post"
+    if (last.text.startsWith("Campus Sync event\n")) return "Shared an event"
     return if (last.type == MessageType.Image) {
         "Photo"
     } else {

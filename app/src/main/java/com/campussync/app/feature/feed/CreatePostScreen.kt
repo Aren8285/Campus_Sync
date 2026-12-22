@@ -126,7 +126,7 @@ fun CreatePostScreen(
                 enabled = !state.isPosting && !imagePreparation.isPreparing,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                BusyButtonContent(state.isPosting || imagePreparation.isPreparing, if (imagePreparation.isPreparing) "Preparing photos…" else if (state.isPosting) "Posting…" else "Post")
+                BusyButtonContent(state.isPosting || imagePreparation.isPreparing, if (imagePreparation.isPreparing) "Preparing photosâ€¦" else if (state.isPosting) "Postingâ€¦" else "Post")
             }
         }
     }

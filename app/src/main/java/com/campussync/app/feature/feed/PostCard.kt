@@ -1,5 +1,21 @@
 package com.campussync.app.feature.feed
 
+import kotlinx.coroutines.delay
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,7 +35,6 @@ import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -45,6 +60,7 @@ import com.campussync.app.core.util.formatRelativeTime
 import com.campussync.app.data.model.Post
 import com.campussync.app.data.model.isLikedBy
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PostCard(
     post: Post,
@@ -52,6 +68,7 @@ fun PostCard(
     onOpen: () -> Unit,
     onAuthorClick: () -> Unit,
     onLike: () -> Unit,
+    onShowLikes: () -> Unit,
     onComment: () -> Unit,
     onShare: () -> Unit,
     onDelete: () -> Unit,
@@ -61,13 +78,21 @@ fun PostCard(
 ) {
     val isOwn = currentUid.isNotBlank() && post.authorId == currentUid
     val liked = post.isLikedBy(currentUid)
+    var likeBurst by remember(post.id) { mutableIntStateOf(0) }
+    var showHeart by remember(post.id) { mutableStateOf(false) }
+    LaunchedEffect(likeBurst) {
+        if (likeBurst > 0) {
+            showHeart = true
+            delay(650)
+            showHeart = false
+        }
+    }
 
     Card(modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(onClick = onOpen)
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -114,15 +139,31 @@ fun PostCard(
                     )
                 }
 
-                if (post.text.isNotBlank()) {
-                    Text(
-                        text = post.text,
-                        style = MaterialTheme.typography.bodyLarge
-                    )
-                }
-
-                if (post.imageUrls.isNotEmpty()) {
-                    PostImages(urls = post.imageUrls)
+                Box(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)
+                        .testTag("post-content-${post.id}")
+                        .combinedClickable(
+                            onClickLabel = "Open post", onClick = onOpen,
+                            onDoubleClick = {
+                                if (!liked) onLike()
+                                likeBurst++
+                            }
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (post.text.isNotBlank()) Text(post.text, style = MaterialTheme.typography.bodyLarge)
+                        if (post.imageUrls.isNotEmpty()) PostImages(urls = post.imageUrls)
+                    }
+                    Box(Modifier.matchParentSize(), contentAlignment = Alignment.Center) {
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = showHeart,
+                            enter = scaleIn(spring(dampingRatio = 0.55f), initialScale = 0.35f) + fadeIn(tween(100)),
+                            exit = scaleOut(tween(200), targetScale = 1.15f) + fadeOut(tween(200))
+                        ) {
+                            Icon(Icons.Filled.Favorite, contentDescription = null, tint = Color(0xFFFF3040), modifier = Modifier.size(88.dp))
+                        }
+                    }
                 }
             }
 
@@ -134,27 +175,15 @@ fun PostCard(
                     .padding(horizontal = 4.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TextButton(onClick = onLike) {
+                IconButton(onClick = onShowLikes) {
                     Icon(
-                        imageVector = if (liked) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder,
-                        contentDescription = if (liked) "Unlike" else "Like",
-                        modifier = Modifier.size(20.dp),
-                        tint = if (liked) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        }
-                    )
-                    Spacer(modifier = Modifier.size(6.dp))
-                    Text(
-                        text = post.likedBy.size.toString(),
-                        color = if (liked) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        }
+                        imageVector = if (liked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                        contentDescription = "View likes",
+                        modifier = Modifier.size(22.dp),
+                        tint = if (liked) Color(0xFFFF3040) else MaterialTheme.colorScheme.onSurface
                     )
                 }
+
 
                 TextButton(onClick = onComment) {
                     Icon(
@@ -174,13 +203,14 @@ fun PostCard(
 
                 IconButton(onClick = onShare) {
                     Icon(
-                        imageVector = Icons.Outlined.Share,
+                        imageVector = Icons.AutoMirrored.Outlined.Send,
                         contentDescription = "Share post",
                         modifier = Modifier.size(20.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
+
         }
     }
 }
@@ -244,35 +274,15 @@ private fun PostMenu(
 private fun PostImages(urls: List<String>) {
     val shape = RoundedCornerShape(12.dp)
 
-    if (urls.size == 1) {
-        RemoteImage(
-            url = urls.first(),
-            contentDescription = "Post image",
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(220.dp)
-                .clip(shape)
-        )
-        return
-    }
-
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        urls.take(4).chunked(2).forEach { rowUrls ->
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                rowUrls.forEach { url ->
-                    RemoteImage(
-                        url = url,
-                        contentDescription = "Post image",
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(150.dp)
-                            .clip(shape)
-                    )
-                }
-                if (rowUrls.size == 1) {
-                    Spacer(modifier = Modifier.weight(1f))
-                }
-            }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        urls.take(4).forEach { url ->
+            RemoteImage(
+                url = url,
+                contentDescription = "Post image",
+                modifier = Modifier.fillMaxWidth().clip(shape),
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                naturalFrame = true
+            )
         }
     }
 }

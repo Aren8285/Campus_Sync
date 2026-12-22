@@ -780,3 +780,53 @@ Firestore deployment verification is saved at
 `ffd6742d3613a25956f829ce2788eb8ff7890338d2fa1bcac0d0491e51a24762`.
 A snapshot of the previous release is kept locally at
 `build/deployment/firestore-before.json` for rollback.
+
+
+## Sharing posts and events, and viewing likes
+
+On feed cards and post details, tapping the heart opens the people list, and double-tapping the post content
+adds a like with an animated heart. Repeated double taps never remove an existing
+like. A user's own like can be removed from the people sheet. The list observes changes,
+loads profiles in pages of 30, skips blocked/deleted/inaccessible accounts, and
+opens a person's public profile when tapped.
+
+Post and event paper-plane actions open a compact recipient sheet with a
+four-column avatar grid, selection badges, search, and a blue Send button.
+Students can select up to
+20 existing chats or classmates, search recent names or an exact @username, and
+send a preview with a reference to the original. Pending incoming chat requests
+must be accepted in Messages first. Successful recipients are marked Sent and
+removed from the selection; retrying a partial failure sends only to the remaining
+recipients. No real messages are sent by the automated tests.
+
+Other apps opens Android's share menu with the caption and actual JPEG photos,
+using temporary FileProvider read grants. Copy link copies a `campussync://post/id`
+or `campussync://event/id` app link. These links require Campus Sync to open the
+original; external recipients can read the exported caption/photos without the
+app. They are app links, not hosted web preview pages. If preparing photos fails,
+the user can explicitly retry or share without photos.
+
+Shared items appear as tappable cards in chats. Incoming app links survive sign-in
+and activity recreation and are consumed after navigation. Opening the original
+still uses its normal college/event visibility checks. The implementation uses
+the existing text/image chat schema and current Firestore permissions, so no rule
+migration is required. `tools/test-firestore-rules.mjs` now covers shared messages,
+liker privacy, and recipient username lookup as well as the earlier regressions.
+
+The story row uses one Your story avatar. If an active story exists, tapping the
+avatar opens it; the small plus badge adds another story. Without an active story,
+tapping the avatar starts one. Own stories are not duplicated in the peer list.
+
+Swipe horizontally in the story viewer to switch stories. Story authors can open
+the viewer list for their own stories.
+
+## Campus account management
+
+The Admin Dashboard is in Settings. Its summary tiles open the corresponding
+campus lists, where admins can manage events and remove campus content.
+
+To appoint an account manager, a Firebase project administrator creates
+`adminManagers/{collegeId}` in Firestore and sets its `uid` string to the
+Firebase UID of an existing admin in that college. The manager can demote
+another admin from the People list. The account deletion action opens Firebase
+Authentication for the final deletion.

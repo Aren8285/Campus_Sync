@@ -9,6 +9,9 @@ interface UserRepository {
 
     suspend fun getUser(uid: String): UserProfile?
 
+    /** One bounded page of accessible college profiles, in the requested order. */
+    suspend fun getUsers(uids: List<String>, collegeId: String): List<UserProfile>
+
     suspend fun isUsernameAvailable(username: String): Boolean
 
     suspend fun createProfile(profile: UserProfile)

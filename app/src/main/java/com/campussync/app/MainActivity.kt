@@ -1,5 +1,6 @@
 package com.campussync.app
 
+import com.campussync.app.core.sharing.ShareReference
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -32,12 +33,14 @@ import dagger.hilt.android.AndroidEntryPoint
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
+    private var pendingShare by mutableStateOf<ShareReference?>(null)
     private var pendingChatId by mutableStateOf<String?>(null)
     private var pendingEventId by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        pendingShare = ShareReference.parse(if (savedInstanceState != null) savedInstanceState.getString("pendingShare") else intent?.dataString)
         pendingChatId = intent?.getStringExtra(EXTRA_CHAT_ID)
         pendingEventId = intent?.getStringExtra(EXTRA_EVENT_ID)
 
@@ -62,6 +65,8 @@ class MainActivity : ComponentActivity() {
                 CampusSyncTheme(darkTheme = darkTheme) {
                     NotificationPermissionEffect()
                     CampusSyncApp(
+                        initialSharedItem = pendingShare,
+                        onInitialSharedItemHandled = { pendingShare = null; intent?.data = null },
                         initialChatId = pendingChatId,
                         onInitialChatHandled = { pendingChatId = null },
                         initialEventId = pendingEventId,
@@ -75,8 +80,14 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        pendingShare = ShareReference.parse(intent.dataString)
         pendingChatId = intent.getStringExtra(EXTRA_CHAT_ID)
         pendingEventId = intent.getStringExtra(EXTRA_EVENT_ID)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString("pendingShare", pendingShare?.link)
+        super.onSaveInstanceState(outState)
     }
 
     companion object {

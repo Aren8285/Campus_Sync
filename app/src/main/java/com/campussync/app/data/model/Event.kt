@@ -50,6 +50,9 @@ data class CampusEvent(
     val registeredCount: Long = 0L,
     val createdAt: Long? = null
 ) {
+    fun canManage(profile: UserProfile): Boolean =
+        isHost(profile.uid) || (profile.role == "admin" && collegeId.isNotBlank() && profile.collegeId == collegeId)
+
     fun isHost(uid: String): Boolean = hostId.isNotEmpty() && hostId == uid
 
     /** A capacity of 0 means unlimited. */

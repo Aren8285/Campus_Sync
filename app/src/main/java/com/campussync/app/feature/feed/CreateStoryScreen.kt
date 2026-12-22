@@ -103,7 +103,7 @@ fun CreateStoryScreen(
                 enabled = !state.isPosting && !imagePreparation.isPreparing,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                BusyButtonContent(state.isPosting || imagePreparation.isPreparing, if (imagePreparation.isPreparing) "Preparing photo…" else if (state.isPosting) "Sharing…" else "Share story")
+                BusyButtonContent(state.isPosting || imagePreparation.isPreparing, if (imagePreparation.isPreparing) "Preparing photoâ€¦" else if (state.isPosting) "Sharingâ€¦" else "Share story")
             }
         }
     }

@@ -1,5 +1,11 @@
 package com.campussync.app.feature.events
 
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.Icons
+import com.campussync.app.core.sharing.SharedContent
+import com.campussync.app.core.sharing.ShareSheet
 import com.campussync.app.core.ui.components.BusyButtonContent
 import com.campussync.app.core.ui.components.AnimatedUiState
 import android.content.Intent
@@ -79,6 +85,7 @@ data class EventDetailContent(
     val registrations: List<EventRegistration>
 ) {
     val isHost: Boolean get() = event.isHost(profile.uid)
+    val canManage: Boolean get() = event.canManage(profile)
 }
 
 @HiltViewModel
@@ -352,6 +359,9 @@ fun EventDetailScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var reportOpen by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var shareOpen by remember { mutableStateOf(false) }
+    val shareEvent = (state as? UiState.Success)?.data?.event
+    if (shareOpen && shareEvent != null) ShareSheet(SharedContent.from(shareEvent), onDismiss = { shareOpen = false })
     val context = LocalContext.current
 
     LaunchedEffect(message) {
@@ -379,7 +389,12 @@ fun EventDetailScreen(
             ScreenHeader(
                 title = (state as? UiState.Success)?.data?.event?.title.orEmpty()
                     .ifBlank { "Event" },
-                onBack = onBack
+                onBack = onBack,
+                actions = {
+                    IconButton(onClick = { shareOpen = true }, enabled = shareEvent != null) {
+                        Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = "Share event")
+                    }
+                }
             )
 
             AnimatedUiState(state, modifier = Modifier.weight(1f)) { animatedState ->
@@ -526,11 +541,11 @@ fun EventDetailScreen(
                                 }
                             }
 
-                            if (content.isHost) {
+                            if (content.canManage) {
                                 item(key = "host-actions") {
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Text(
-                                            text = "Host controls",
+                                            text = if (content.isHost) "Host controls" else "Admin controls",
                                             style = MaterialTheme.typography.titleSmall
                                         )
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -540,7 +555,7 @@ fun EventDetailScreen(
                                             ) {
                                                 Text(text = "Edit")
                                             }
-                                            OutlinedButton(
+                                            if (content.isHost) OutlinedButton(
                                                 onClick = {
                                                     viewModel.setRegistrationOpen(!event.registrationOpen)
                                                 },
@@ -555,7 +570,7 @@ fun EventDetailScreen(
                                                 )
                                             }
                                         }
-                                        OutlinedButton(
+                                        if (content.isHost) OutlinedButton(
                                             onClick = { onOpenScanner(event.id) },
                                             enabled = !busy,
                                             modifier = Modifier.fillMaxWidth()
@@ -715,14 +730,14 @@ private fun RegistrationBlock(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            !content.registrationLoaded -> BusyButtonContent(true, "Checking registration�")
+            !content.registrationLoaded -> BusyButtonContent(true, "Checking registration…")
 
             content.isRegistered -> Button(
                 onClick = onUnregister,
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                BusyButtonContent(busy, if (busy) "Cancelling�" else "Unregister")
+                BusyButtonContent(busy, if (busy) "Cancelling…" else "Unregister")
             }
 
             !event.registrationOpen -> Text(
@@ -742,7 +757,7 @@ private fun RegistrationBlock(
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                BusyButtonContent(busy, if (busy) "Registering�" else "Register")
+                BusyButtonContent(busy, if (busy) "Registering…" else "Register")
             }
         }
     }

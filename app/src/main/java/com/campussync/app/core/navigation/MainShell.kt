@@ -1,5 +1,7 @@
 package com.campussync.app.core.navigation
 
+import com.campussync.app.core.sharing.SharedKind
+import com.campussync.app.core.sharing.ShareReference
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.fadeOut
@@ -104,6 +106,7 @@ import com.campussync.app.feature.settings.SavedItemsScreen
 import com.campussync.app.feature.settings.SettingsScreen
 import com.campussync.app.feature.settings.TermsScreen
 import com.campussync.app.feature.safety.CreateCampusAlertScreen
+import com.campussync.app.feature.safety.AdminDashboardScreen
 import com.campussync.app.feature.safety.ModerationScreen
 import com.campussync.app.feature.safety.SafetyScreen
 import com.campussync.app.feature.safety.SosScreen
@@ -111,6 +114,8 @@ import com.campussync.app.feature.safety.SosWatcherViewModel
 
 @Composable
 fun MainShell(
+    initialSharedItem: ShareReference? = null,
+    onInitialSharedItemHandled: () -> Unit = {},
     initialChatId: String? = null,
     onInitialChatHandled: () -> Unit = {},
     initialEventId: String? = null,
@@ -135,6 +140,15 @@ fun MainShell(
     }
     val currentRoute = currentBackStackEntry?.destination?.route
     val showBottomBar = TopLevelDestination.entries.any { it.route == currentRoute }
+
+    LaunchedEffect(initialSharedItem) {
+        initialSharedItem?.let { item ->
+            navController.navigate(if (item.kind == SharedKind.Post) Routes.postDetail(item.id) else Routes.eventDetail(item.id)) {
+                launchSingleTop = true
+            }
+            onInitialSharedItemHandled()
+        }
+    }
 
     // A message notification opens the conversation it belongs to.
     LaunchedEffect(initialChatId) {
@@ -370,6 +384,13 @@ fun MainShell(
                 SosScreen(onBack = { navController.popBackStack() })
             }
 
+            composable(Routes.AdminDashboard) {
+                AdminDashboardScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpen = { route -> navController.navigate(route) }
+                )
+            }
+
             composable(Routes.Moderation) {
                 ModerationScreen(onBack = { navController.popBackStack() })
             }
@@ -383,6 +404,7 @@ fun MainShell(
 
             composable(Routes.Settings) {
                 SettingsScreen(
+                    onOpenDashboard = { navController.navigate(Routes.AdminDashboard) },
                     onBack = { navController.popBackStack() },
                     onOpenAccount = { navController.navigate(Routes.SettingsAccount) },
                     onOpenPrivacy = { navController.navigate(Routes.SettingsPrivacy) },
@@ -734,6 +756,9 @@ fun MainShell(
                 )
             ) {
                 ChatThreadScreen(
+                    onOpenShared = { item ->
+                        navController.navigate(if (item.kind == SharedKind.Post) Routes.postDetail(item.id) else Routes.eventDetail(item.id)) { launchSingleTop = true }
+                    },
                     onBack = { navController.popBackStack() },
                     onOpenProfile = { uid ->
                         navController.navigate(Routes.publicProfile(uid))

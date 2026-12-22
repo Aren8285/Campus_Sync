@@ -16,6 +16,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.campussync.app.core.ui.components.UiState
+import com.campussync.app.feature.profile.ProfileViewModel
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -37,8 +42,11 @@ fun SettingsScreen(
     onOpenLanguage: () -> Unit,
     onOpenHelp: () -> Unit,
     onOpenAbout: () -> Unit,
-    modifier: Modifier = Modifier
+    onOpenDashboard: () -> Unit,
+    modifier: Modifier = Modifier,
+    profileViewModel: ProfileViewModel = hiltViewModel()
 ) {
+    val profile by profileViewModel.uiState.collectAsStateWithLifecycle()
     Column(modifier = modifier.fillMaxSize()) {
         ScreenHeader(title = stringResource(R.string.settings_title), onBack = onBack)
 
@@ -48,6 +56,10 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(vertical = 8.dp)
         ) {
+            if ((profile as? UiState.Success)?.data?.role == "admin") {
+                SettingsRow("Admin dashboard", "Campus analytics and management", onOpenDashboard)
+                SettingsDivider()
+            }
             SettingsRow(
                 title = stringResource(R.string.settings_account),
                 subtitle = stringResource(R.string.settings_account_summary),

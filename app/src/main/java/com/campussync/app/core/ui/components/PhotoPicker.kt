@@ -27,7 +27,8 @@ fun PhotoPicker(
     size: PhotoSize,
     onSelected: (String) -> Unit,
     enabled: Boolean = true,
-    onPreparingChange: (Boolean) -> Unit = {}
+    onPreparingChange: (Boolean) -> Unit = {},
+    allowCrop: Boolean = false
 ) {
     val resolver = LocalContext.current.contentResolver
     val scope = rememberCoroutineScope()
@@ -35,6 +36,14 @@ fun PhotoPicker(
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
     var uploadFallback by remember { mutableStateOf(false) }
+    var cropPhoto by remember { mutableStateOf<Bitmap?>(null) }
+
+    suspend fun selectPhoto(jpeg: ByteArray) {
+        val hostedUrl = if (hostingEnabled) PhotoHost.uploadJpeg(jpeg) else null
+        uploadFallback = hostingEnabled && hostedUrl == null
+        onSelected(hostedUrl ?: (JPEG_PREFIX + Base64.encodeToString(jpeg, Base64.NO_WRAP)))
+    }
+
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
             busy = true
@@ -42,12 +51,14 @@ fun PhotoPicker(
             error = false
             uploadFallback = false
             try {
-                val jpeg = withContext(Dispatchers.IO) { encodeJpeg(resolver, uri, size) }
-                val hostedUrl = if (hostingEnabled) PhotoHost.uploadJpeg(jpeg) else null
-                if (hostingEnabled && hostedUrl == null) uploadFallback = true
-                val value = hostedUrl
-                    ?: (JPEG_PREFIX + Base64.encodeToString(jpeg, Base64.NO_WRAP))
-                onSelected(value)
+                if (allowCrop) {
+                    cropPhoto = withContext(Dispatchers.IO) { decodePhoto(resolver, uri, 2048) }
+                } else {
+                    val jpeg = withContext(Dispatchers.IO) {
+                        encodeJpeg(decodePhoto(resolver, uri, size.dimension), size)
+                    }
+                    selectPhoto(jpeg)
+                }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 error = true
@@ -72,16 +83,55 @@ fun PhotoPicker(
     if (uploadFallback) {
         Text("Couldn't reach the photo host. This photo is saved inside the app instead.")
     }
+    cropPhoto?.let { source ->
+        PhotoCropDialog(
+            source = source,
+            busy = busy,
+            onDismiss = { cropPhoto = null },
+            onCrop = { frame ->
+                scope.launch {
+                    busy = true
+                    onPreparingChange(true)
+                    try {
+                        val jpeg = withContext(Dispatchers.Default) {
+                            val left = (frame.left * source.width).toInt().coerceIn(0, source.width - 1)
+                            val top = (frame.top * source.height).toInt().coerceIn(0, source.height - 1)
+                            val right = (frame.right * source.width).toInt().coerceIn(left + 1, source.width)
+                            val bottom = (frame.bottom * source.height).toInt().coerceIn(top + 1, source.height)
+                            val cropped = Bitmap.createBitmap(source, left, top, right - left, bottom - top)
+                            val factor = minOf(1.0, size.dimension.toDouble() / maxOf(cropped.width, cropped.height))
+                            val output = Bitmap.createScaledBitmap(cropped,
+                                (cropped.width * factor).toInt().coerceAtLeast(1),
+                                (cropped.height * factor).toInt().coerceAtLeast(1), true)
+                            if (output !== cropped && cropped !== source) cropped.recycle()
+                            encodeJpeg(if (output === source) checkNotNull(source.copy(Bitmap.Config.ARGB_8888, false)) else output, size)
+                        }
+                        selectPhoto(jpeg)
+                        cropPhoto = null
+                    } catch (e: Exception) {
+                        if (e is CancellationException) throw e
+                        cropPhoto = null
+                        error = true
+                    } finally {
+                        busy = false
+                        onPreparingChange(false)
+                    }
+                }
+            }
+        )
+    }
 }
 
-/** Decodes, scales, and JPEG-compresses the picked photo off the main thread. */
-private fun encodeJpeg(resolver: ContentResolver, uri: Uri, size: PhotoSize): ByteArray {
-    var bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, uri)) { decoder, info, _ ->
-        val factor = minOf(1.0, size.dimension.toDouble() / maxOf(info.size.width, info.size.height))
+private fun decodePhoto(resolver: ContentResolver, uri: Uri, dimension: Int): Bitmap =
+    ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, uri)) { decoder, info, _ ->
+        val factor = minOf(1.0, dimension.toDouble() / maxOf(info.size.width, info.size.height))
         decoder.setTargetSize((info.size.width * factor).toInt().coerceAtLeast(1),
             (info.size.height * factor).toInt().coerceAtLeast(1))
         decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
     }
+
+private fun encodeJpeg(input: Bitmap, size: PhotoSize): ByteArray {
+    var bitmap = input
     try {
         while (true) {
             val output = ByteArrayOutputStream()

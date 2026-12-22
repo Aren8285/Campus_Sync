@@ -138,8 +138,8 @@ class CreateEventViewModel @Inject constructor(
                 if (editing != null) {
                     val event = eventRepository.getEvent(editing)
                         ?: throw AppException("This event is no longer available.")
-                    if (!event.isHost(loaded.uid)) {
-                        throw AppException("Only the host can edit this event.")
+                    if (!event.canManage(loaded)) {
+                        throw AppException("Only the event host or its campus admins can edit this event.")
                     }
                     prefill(event)
                 }

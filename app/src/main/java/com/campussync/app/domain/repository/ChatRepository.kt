@@ -20,6 +20,8 @@ interface ChatRepository {
     /** Same-college students who can be added to a chat. */
     suspend fun getStudents(limit: Int = STUDENT_LIMIT): List<UserProfile>
 
+    suspend fun findStudentByUsername(username: String): UserProfile?
+
     /** Returns the direct chat ID, creating a request when the two are not connected. */
     suspend fun openDirectChat(other: UserProfile): String
 

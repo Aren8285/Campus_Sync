@@ -25,6 +25,7 @@ function field(value) {
   if (Array.isArray(value)) return { arrayValue: { values: value.map(field) } };
   if (typeof value === 'boolean') return { booleanValue: value };
   if (typeof value === 'number') return { integerValue: String(value) };
+  if (typeof value === 'object') return { mapValue: { fields: Object.fromEntries(Object.entries(value).map(([key, item]) => [key, field(item)])) } };
   return { stringValue: value };
 }
 function write(path, data, { stamp = [], increment, patch = false, remove = false } = {}) {
@@ -201,5 +202,85 @@ await test('Going tab can query own registrations across events', () => registra
 await test('registration queries cannot expose other students tickets', async () => {
   await registrationQuery('bob', 'alice', false);
   await registrationQuery('bob', null, false);
+});
+await test('sharing posts and events uses existing private chat messages', async () => {
+  await commit('owner', [write('chats/sharing', {
+    type: 'direct', title: '', members: ['alice', 'bob'], memberNames: {alice: 'alice', bob: 'bob'},
+    admins: [], createdBy: 'alice', status: 'accepted', requestedBy: '', readAt: {}, mutedBy: [],
+  }, {stamp: ['createdAt', 'lastMessageAt']})]);
+  for (const type of ['post', 'event']) {
+    await commit('alice', [write(`chats/sharing/messages/${type}`, {
+      senderId: 'alice', senderName: 'alice', type: 'image', imageUrl: photo,
+      text: `Campus Sync ${type}\nCampus update\n\ncampussync://${type}/uploaded`,
+    }, {stamp: ['createdAt']})]);
+    await read('bob', `chats/sharing/messages/${type}`);
+    await read('outsider', `chats/sharing/messages/${type}`, 403);
+  }
+});
+await test('liker profiles are readable only inside the viewers college', async () => {
+  await read('alice', 'users/alice');
+  await read('alice', 'users/bob');
+  await read('alice', 'users/outsider', 403);
+  await read('alice', 'users/deleted-student', 403);
+});
+await test('recipient username lookup remains scoped to the viewers college', async () => {
+  const response = await fetch(`${base}:runQuery`, {
+    method: 'POST', headers: {Authorization: `Bearer ${token('alice')}`, 'Content-Type': 'application/json'},
+    body: JSON.stringify({structuredQuery: {
+      from: [{collectionId: 'users'}], where: {compositeFilter: {op: 'AND', filters: [
+        {fieldFilter: {field: {fieldPath: 'collegeId'}, op: 'EQUAL', value: field('college.edu')}},
+        {fieldFilter: {field: {fieldPath: 'username'}, op: 'EQUAL', value: field('bob')}},
+      ]}}, limit: 1,
+    }}),
+  });
+  const result = await response.json(); assert.equal(response.ok, true, JSON.stringify(result));
+  assert.equal(result.find(row => row.document)?.document.fields.username.stringValue, 'bob');
+});
+await test('only hosts and same-college admins can manage another user’s event', async () => {
+  await commit('owner', [
+    write('users/campus-admin', { ...student('alice'), role: 'admin' }),
+    write('users/other-admin', { ...student('outsider'), role: 'admin' }),
+    write('events/admin-test', event({ visibility: 'public' })),
+  ]);
+  const rename = write('events/admin-test', { title: 'Updated campus event' }, { patch: true });
+  const remove = write('events/admin-test', {}, { remove: true });
+  await commit('alice', [rename], false);
+  await commit('other-admin', [rename], false);
+  await commit('other-admin', [remove], false);
+  await commit('campus-admin', [rename]);
+  await commit('campus-admin', [write('events/admin-test', { hostId: 'campus-admin' }, { patch: true })], false);
+  await commit('campus-admin', [write('events/admin-test', { registrationOpen: false }, { patch: true })], false);
+  await commit('host', [rename]);
+  await commit('campus-admin', [remove]);
+});
+await test('campus admins can delete campus content but cannot delete other campuses’ content or student profiles', async () => {
+  for (const [collection, ownerKey] of [
+    ['posts', 'authorId'], ['resources', 'authorId'], ['doubts', 'authorId'],
+    ['listings', 'sellerId'], ['stories', 'authorId'], ['notices', 'authorId'],
+  ]) {
+    const path = `${collection}/admin-content-test`;
+    await commit('owner', [write(path, { collegeId: 'college.edu', [ownerKey]: 'alice' })]);
+    const deletion = write(path, {}, { remove: true });
+    await commit('bob', [deletion], false);
+    await commit('other-admin', [deletion], false);
+    await commit('campus-admin', [deletion]);
+  }
+  await commit('campus-admin', [write('users/alice', {}, { remove: true })], false);
+});
+await test('only the appointed campus account manager can remove a peer admin role', async () => {
+  await commit('owner', [
+    write('users/manager', { ...student('manager'), role: 'admin' }),
+    write('users/peer-admin', { ...student('peer-admin'), role: 'admin' }),
+    write('users/foreign-admin', { ...student('outsider'), role: 'admin' }),
+    write('adminManagers/college.edu', { uid: 'manager' }),
+  ]);
+  const demote = id => write(`users/${id}`, { role: 'student' }, { patch: true });
+  await commit('peer-admin', [demote('campus-admin')], false);
+  await commit('manager', [demote('manager')], false);
+  await commit('manager', [demote('foreign-admin')], false);
+  await commit('manager', [write('users/peer-admin', { role: 'student', name: 'Changed' }, { patch: true })], false);
+  await commit('peer-admin', [write('adminManagers/college.edu', { uid: 'peer-admin' })], false);
+  await commit('manager', [demote('peer-admin')]);
+  await commit('peer-admin', [write('users/peer-admin', { role: 'admin' }, { patch: true })], false);
 });
 console.log(`\n${passed} rule regression checks passed.`);

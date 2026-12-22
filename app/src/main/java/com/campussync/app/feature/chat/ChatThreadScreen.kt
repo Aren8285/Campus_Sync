@@ -1,5 +1,7 @@
 package com.campussync.app.feature.chat
 
+import com.campussync.app.core.sharing.SharedMessageCard
+import com.campussync.app.core.sharing.ShareReference
 import com.campussync.app.core.ui.components.rememberImagePreparation
 import com.campussync.app.core.ui.components.ImageAttachmentField
 import androidx.compose.foundation.layout.Arrangement
@@ -81,6 +83,7 @@ import com.campussync.app.data.model.titleFor
 fun ChatThreadScreen(
     onBack: () -> Unit,
     onOpenProfile: (String) -> Unit,
+    onOpenShared: (ShareReference) -> Unit,
     viewModel: ChatThreadViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -138,6 +141,7 @@ fun ChatThreadScreen(
                     onInputChange = viewModel::onInputChange,
                     onSend = viewModel::send,
                     onOpenProfile = onOpenProfile,
+                    onOpenShared = onOpenShared,
                     onBack = onBack,
                     onMute = viewModel::toggleMute,
                     onInfo = { showInfo = true },
@@ -184,6 +188,7 @@ private fun ChatThread(
     onInputChange: (String) -> Unit,
     onSend: () -> Unit,
     onOpenProfile: (String) -> Unit,
+    onOpenShared: (ShareReference) -> Unit,
     onBack: () -> Unit,
     onMute: () -> Unit,
     onInfo: () -> Unit,
@@ -282,7 +287,8 @@ private fun ChatThread(
                     isOwn = message.senderId == me,
                     showSender = chat.type == ChatType.Group,
                     readLabel = if (message.id == lastOwn?.id) readLabel else null,
-                    onOpenProfile = onOpenProfile
+                    onOpenProfile = onOpenProfile,
+                    onOpenShared = onOpenShared
                 )
             }
 
@@ -374,7 +380,8 @@ private fun MessageBubble(
     isOwn: Boolean,
     showSender: Boolean,
     readLabel: String?,
-    onOpenProfile: (String) -> Unit
+    onOpenProfile: (String) -> Unit,
+    onOpenShared: (ShareReference) -> Unit
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -408,36 +415,41 @@ private fun MessageBubble(
             modifier = Modifier.widthIn(max = 300.dp)
         ) {
             Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                if (message.type == MessageType.Image && message.imageUrl.isNotBlank()) {
-                    RemoteImage(
-                        url = message.imageUrl,
-                        contentDescription = "Shared image",
-                        modifier = Modifier
-                            .size(220.dp)
-                            .clip(RoundedCornerShape(12.dp)),
-                        maxDimension = 720
-                    )
-                }
-
-                if (message.text.isNotBlank()) {
-                    Text(
-                        text = message.text,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (isOwn) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
-                        modifier = Modifier.padding(
-                            top = if (message.type == MessageType.Image &&
-                                message.imageUrl.isNotBlank()
-                            ) {
-                                6.dp
-                            } else {
-                                0.dp
-                            }
+                val shared = remember(message.text) { ShareReference.fromMessage(message.text) }
+                if (shared != null) {
+                    SharedMessageCard(message, shared, onOpenShared)
+                } else {
+                    if (message.type == MessageType.Image && message.imageUrl.isNotBlank()) {
+                        RemoteImage(
+                            url = message.imageUrl,
+                            contentDescription = "Shared image",
+                            modifier = Modifier
+                                .size(220.dp)
+                                .clip(RoundedCornerShape(12.dp)),
+                            maxDimension = 720
                         )
-                    )
+                    }
+
+                    if (message.text.isNotBlank()) {
+                        Text(
+                            text = message.text,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (isOwn) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                            modifier = Modifier.padding(
+                                top = if (message.type == MessageType.Image &&
+                                    message.imageUrl.isNotBlank()
+                                ) {
+                                    6.dp
+                                } else {
+                                    0.dp
+                                }
+                            )
+                        )
+                    }
                 }
             }
         }
@@ -691,6 +703,7 @@ private fun ImageLinkDialog(
                     onValueChange = { url = it },
                     label = "Photo",
                     preparationState = imagePreparation,
+                    allowCrop = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(

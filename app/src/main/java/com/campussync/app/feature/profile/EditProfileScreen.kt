@@ -130,7 +130,7 @@ fun EditProfileScreen(
                     enabled = !state.isSaving && !imagePreparation.isPreparing,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    BusyButtonContent(state.isSaving, if (state.isSaving) "Saving…" else "Save changes")
+                    BusyButtonContent(state.isSaving, if (state.isSaving) "Savingâ€¦" else "Save changes")
                 }
             }
         }

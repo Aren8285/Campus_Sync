@@ -59,6 +59,7 @@ object Routes {
 
     const val Safety = "safety"
     const val SafetySos = "safety/sos"
+    const val AdminDashboard = "settings/admin-dashboard"
     const val Moderation = "safety/moderation"
     const val CreateCampusAlert = "safety/alerts/new"
 

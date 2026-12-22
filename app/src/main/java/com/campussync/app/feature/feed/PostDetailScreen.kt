@@ -1,5 +1,7 @@
 package com.campussync.app.feature.feed
 
+import com.campussync.app.core.sharing.SharedContent
+import com.campussync.app.core.sharing.ShareSheet
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,7 +38,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -64,7 +65,8 @@ fun PostDetailScreen(
     val message by viewModel.message.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
-    val context = LocalContext.current
+    var shareTarget by remember { mutableStateOf<SharedContent?>(null) }
+    var likesPostId by remember { mutableStateOf<String?>(null) }
     var reportTarget by remember { mutableStateOf<Comment?>(null) }
     var postReportOpen by remember { mutableStateOf(false) }
 
@@ -75,6 +77,9 @@ fun PostDetailScreen(
             viewModel.clearMessage()
         }
     }
+
+    shareTarget?.let { ShareSheet(it, onDismiss = { shareTarget = null }) }
+    likesPostId?.let { PostLikesSheet(it, onDismiss = { likesPostId = null }, onOpenProfile = onOpenProfile) }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -119,9 +124,10 @@ fun PostDetailScreen(
                                 currentUid = currentUid,
                                 onOpen = {},
                                 onAuthorClick = { onOpenProfile(content.post.authorId) },
-                                onLike = { viewModel.toggleLike(content.post) },
+                                onLike = { viewModel.likePost(content.post) },
+                                onShowLikes = { likesPostId = content.post.id },
                                 onComment = {},
-                                onShare = { sharePost(context, content.post) },
+                                onShare = { shareTarget = SharedContent.from(content.post) },
                                 onDelete = { viewModel.deletePost(content.post.id) },
                                 onBlock = {
                                     viewModel.blockUser(

@@ -11,6 +11,8 @@ import com.google.firebase.firestore.FirebaseFirestore
 import java.time.YearMonth
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -50,6 +52,34 @@ class FirestoreUserRepository @Inject constructor(
         } catch (error: Exception) {
             if (error is CancellationException) throw error
             throw error.toFirestoreException("We couldn't load this profile.")
+        }
+    }
+
+    override suspend fun getUsers(uids: List<String>, collegeId: String): List<UserProfile> {
+        val ids = uids.filter { it.isNotBlank() && '/' !in it }.distinct()
+        require(ids.size <= 30) { "Load at most 30 profiles at a time." }
+        // A deleted or inaccessible account must not hide every other liker.
+        // Bound concurrent reads instead of a document-ID query that can reject
+        // the entire page when just one account is unavailable.
+        return kotlinx.coroutines.coroutineScope {
+            ids.chunked(8).flatMap { batch ->
+                batch.map { id ->
+                    async {
+                        try {
+                            users.document(id).get().awaitResult().takeIf { it.exists() }
+                                ?.toUserProfile()?.takeIf { it.collegeId == collegeId }
+                        } catch (error: Exception) {
+                            if (error is CancellationException) throw error
+                            if (error is com.google.firebase.firestore.FirebaseFirestoreException &&
+                                error.code in setOf(
+                                    com.google.firebase.firestore.FirebaseFirestoreException.Code.PERMISSION_DENIED,
+                                    com.google.firebase.firestore.FirebaseFirestoreException.Code.NOT_FOUND
+                                )) null
+                            else throw error.toFirestoreException("We couldn't load these people. Please try again.")
+                        }
+                    }
+                }.awaitAll().filterNotNull()
+            }
         }
     }
 

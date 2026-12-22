@@ -607,7 +607,7 @@ fun DoubtDetailScreen(
                                         enabled = answerBody.isNotBlank() && !busy && !imagePreparation.isPreparing,
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        BusyButtonContent(busy, if (busy) "Posting…" else "Post answer")
+                                        BusyButtonContent(busy, if (busy) "Postingâ€¦" else "Post answer")
                                     }
                                 }
                             }

@@ -142,6 +142,17 @@ class FirestoreChatRepository @Inject constructor(
             .sortedBy { it.name.lowercase() }
     }
 
+    override suspend fun findStudentByUsername(username: String): UserProfile? = call(
+        "We couldn't search for this username."
+    ) {
+        val me = myProfile()
+        val handle = username.trim().removePrefix("@").lowercase()
+        if (handle.isBlank()) return@call null
+        users.whereEqualTo("collegeId", me.collegeId).whereEqualTo("username", handle)
+            .limit(1).get().awaitResult().documents.firstOrNull()?.toUserProfile()
+            ?.takeIf { it.uid != me.uid }
+    }
+
     override suspend fun openDirectChat(other: UserProfile): String = call(
         "We couldn't start this conversation."
     ) {

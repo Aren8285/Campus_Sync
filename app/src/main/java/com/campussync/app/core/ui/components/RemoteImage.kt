@@ -12,6 +12,8 @@ import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -53,6 +55,7 @@ fun RemoteImage(
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
     maxDimension: Int = 1200,
+    naturalFrame: Boolean = false,
     fallback: (@Composable () -> Unit)? = null
 ) {
     var bitmap by remember(url, maxDimension) { mutableStateOf<ImageBitmap?>(null) }
@@ -68,8 +71,13 @@ fun RemoteImage(
 
     val imageAlpha by animateFloatAsState(if (bitmap != null) 1f else 0f, tween(180), label = "Image loaded")
 
+    val frame = if (naturalFrame) {
+        bitmap?.let { Modifier.aspectRatio((it.width.toFloat() / it.height).coerceIn(0.65f, 3f)) }
+            ?: Modifier.height(128.dp)
+    } else Modifier
+
     Box(
-        modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant),
+        modifier = modifier.then(frame).background(MaterialTheme.colorScheme.surfaceVariant),
         contentAlignment = Alignment.Center
     ) {
         val image = bitmap
